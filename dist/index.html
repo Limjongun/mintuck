@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MintTuck — Minimarket Digital</title>
+<meta name="theme-color" content="#eceefa">
+<meta name="description" content="Temukan alat digital untuk dokumen, foto, data dan desain. Coba langsung di browser.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="auth.css">
+<script defer src="icons.js"></script><script defer src="shelf.js"></script><script defer src="main.js"></script><script defer src="tools.js"></script><script defer src="auth.js"></script><script defer src="studio.js"></script><link rel="stylesheet" href="studio.css"></head>
+<body id="home">
+<div id="shop">
+<header class="wrap">
+<a class="brand" href="#home"><img alt="" src="logo.svg">MintTuck</a>
+<nav><a href="#home" class="current">Beranda</a><button data-action="categories">Kategori <i data-i="ChevronDown"></i></button><button data-action="pack">Paket Hemat</button></nav>
+<div class="right">
+<button class="search" data-action="search"><i data-i="Search"></i><span>Cari produk...</span><kbd>/</kbd></button>
+<button class="round" data-action="bag" aria-label="Keranjang"><i data-i="ShoppingBag"></i><b id="count" hidden></b></button>
+<button class="entry" id="entry" data-action="account"><i data-i="UserRound"></i><span>Masuk</span></button>
+</div></header>
+<main class="wrap">
+<section class="hero">
+<aside>
+<a class="active" href="#home" aria-label="Beranda" title="Beranda"><i data-i="House"></i></a>
+<a href="#catalog" title="Katalog" aria-label="Katalog"><i data-i="LayoutGrid"></i></a>
+<button data-action="saved" title="Koleksi" aria-label="Koleksi"><i data-i="Bookmark"></i></button>
+<button data-action="recent" title="Riwayat" aria-label="Riwayat"><i data-i="History"></i></button>
+<button data-action="help" title="Bantuan" aria-label="Bantuan"><i data-i="CircleHelp"></i></button>
+</aside>
+<div class="copy">
+<div class="eyebrow"><i data-i="Zap"></i> Minimarket Digital</div>
+<h1>Satu tempat,<br><span>serba digital.</span></h1>
+<p>Tools, aset kreatif, dan produk digital untuk kebutuhan sehari-hari. Mulai dari Rp1.000.</p>
+<a href="#catalog" class="lime">Jelajahi katalog <span><i data-i="ArrowRight"></i></span></a>
+</div>
+<div class="heroart"><div class="orb"></div><div class="dots"></div><img fetchpriority="high" src="hero.webp" alt="Folder ungu berisi foto dan dokumen PDF dengan kursor putih"></div>
+</section>
+<section class="quick" aria-label="Pintasan gratis"><div class="eyebrow">Gratis langsung pakai</div><div id="quick"></div></section>
+<section class="pick" aria-label="Produk pilihan">
+<div class="lead"><h2>Produk <br>pilihan</h2><div class="arrows"><button class="round" data-action="prev" aria-label="Produk sebelumnya"><i data-i="ChevronLeft"></i></button><button class="round dark" data-action="next" aria-label="Produk selanjutnya"><i data-i="ChevronRight"></i></button></div></div>
+<div id="featured"></div>
+</section>
+<section id="catalog">
+<div class="flex"><h2>Jelajahi katalog</h2><button data-action="search" class="round" aria-label="Cari di katalog"><i data-i="Search"></i></button></div>
+<div class="filters" id="filters"></div><div id="tally"></div><div class="grid" id="grid"></div><button class="action" id="more" data-action="more">Tampilkan lagi</button>
+</section>
+<section id="bundle"><div><span class="eyebrow">Paket Hemat</span><h2>10 ekspor, Rp5.000.</h2><p>Pakai untuk desain dan olah data selama 30 hari.</p></div><button class="lime" data-action="pack">Lihat paket <span><i data-i="Package"></i></span></button></section>
+</main>
+<footer class="wrap"><a class="brand" href="#home"><img alt="" src="logo.svg">MintTuck</a><span>Prototipe · Semua transaksi berupa simulasi.</span><button data-action="help">Bantuan</button></footer>
+</div>
+<div id="access" hidden>
+<header class="wrap">
+<a class="brand" href="#home"><img alt="" src="logo.svg">MintTuck</a>
+<a class="shoplink" href="#home"><i data-i="ChevronLeft"></i>Kembali ke toko</a>
+</header>
+<main class="authstage">
+<section class="pitch">
+<div class="sculpt"><div class="halo"></div><div class="pixels"></div><img id="lockArt" alt="" width="900" height="904"></div>
+<h2 id="pitchTitle">Satu akun.<br><span>Semua favoritmu.</span></h2>
+<p id="pitchSub">Buka koleksi, cek riwayat, dan lanjutkan pekerjaanmu di MintTuck.</p>
+</section>
+<section class="authcard" aria-labelledby="authHeading" id="authCard"></section>
+</main>
+<footer class="wrap"><span>© MintTuck</span><div class="authlinks"><button data-auth="privacy">Privasi</button><button data-auth="terms">Ketentuan</button><button data-auth="help">Bantuan</button></div></footer>
+</div>
+<dialog id="modal" aria-labelledby="title"></dialog><div role="status" id="toast" hidden></div>
+</body></html>

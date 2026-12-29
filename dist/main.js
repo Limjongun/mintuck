@@ -1,0 +1,134 @@
+const $=s=>document.querySelector(s)
+const esc=v=>String(v).replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]))
+const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
+document.querySelectorAll('[data-i]').forEach(i=>i.outerHTML=icon(i.dataset.i))
+const catalog=combine([
+['pdf','Gabung PDF','Dokumen','FileStack',0,0,'Satukan beberapa PDF','Gabungkan dokumen sesuai urutan yang kamu pilih. File dengan kata sandi perlu dibuka dahulu.','merge file satukan berkas'],
+['photo','Kompres foto','Foto & desain','Image',0,1,'Perkecil ukuran foto','Ubah kualitas dan lebar foto untuk memperkecil ukuran file JPG. Latar transparan akan menjadi putih.','foto jpg png konversi resize ukuran gambar'],
+['jersey','Desain jersey','Foto & desain','Shirt',3000,2,'40 pemain · SVG dalam ZIP','Buat jersey bernama dan bernomor dari CSV atau daftar ketik. Sekali ekspor untuk satu tim berisi maksimal 40 pemain.','kaos nomor olahraga cetak sepak bola'],
+['csv','CSV ke Excel','Data','FileSpreadsheet',0,3,'Ubah tabel jadi XLSX','Konversi CSV ke satu lembar Excel. Sel disimpan sebagai teks untuk mempertahankan angka nol di depan.','spreadsheet xlsx tabel'],
+['timer','Timer fokus','Produktivitas','Timer',0,4,'Atur waktu kerja','Atur sesi fokus hingga 180 menit. Timer aktif selama ruang ini terbuka.','pomodoro waktu belajar'],
+['match','Memori warna','Game','Gamepad2',0,5,'Temukan 8 pasangan','Cocokkan pasangan ikon dengan jumlah langkah paling sedikit.','main game ingatan'],
+['split','Pisah PDF','Dokumen','Scissors',0,0,'Ambil halaman tertentu','Pilih halaman individual atau rentang untuk membuat PDF baru.','ekstrak halaman'],
+['pattern','Cek motif','Foto & desain','Grid2X2',1000,1,'Pratinjau pola 3 × 3','Lihat apakah sambungan pola sudah rapi. Ekspor pratinjau 3 × 3 sebagai PNG hingga 3000 piksel.','repeat pattern batik tile desain'],
+['price','Bandingkan harga','Data','ChartNoAxesCombined',1000,3,'Selisih dua daftar CSV','Cocokkan harga lama dan baru berdasarkan SKU lalu unduh CSV selisih.','harga jual beli toko'],
+['count','Hitung kata','Produktivitas','ScanText',0,null,'Kata dan karakter','Hitung kata, karakter dan waktu baca dari teks yang ditempel.','teks paragraf naskah'],
+['palette','Palet warna','Aset digital','Palette',0,null,'5 warna · SVG','Pilih palet warna untuk desain. Salin kode HEX atau unduh swatch SVG.','warna color aset'],
+['zipper','Buat ZIP','Produktivitas','FileArchive',0,null,'Kemas beberapa berkas','Satukan dokumen atau gambar dalam sebuah arsip ZIP.','arsip folder file kompres'],
+['budget','Bagi tagihan','Data','Calculator',0,null,'Hitung patungan','Bagi total tagihan secara merata, termasuk biaya layanan.','split bill uang tagihan makan']
+].map(([id,name,cat,ic,price,img,sub,desc,tags])=>({id,name,cat,ic,price,img,sub,desc,tags})))
+const pack={id:'pack',name:'Paket Hemat',price:5000,img:null,ic:'Package',sub:'10 ekspor · 30 hari',desc:'Dapatkan 10 kali ekspor untuk Cek motif dan Bandingkan harga selama 30 hari. Tanpa perpanjangan otomatis. Ekspor jersey dibeli terpisah.'}
+const get=id=>id==='pack'?pack:catalog.find(p=>p.id===id)
+const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
+const read=()=>{try{return JSON.parse(localStorage.getItem('mt-v1'))||{}}catch{return {}}}
+const state={saved:[],bag:[],recent:[],orders:[],expires:0,left:0,...read()}
+function save(){try{localStorage.setItem('mt-v1',JSON.stringify(state))}catch{}}
+function entitled(p){return p.id==='pack'?state.expires>Date.now()&&state.left>0:state.orders.some(o=>o.ids.includes(p.id)&&o.at>Date.now()-86400000)}
+const usePack=p=>p.price===1000&&entitled(pack)
+let offset=0,category='Semua',cleanup=()=>{},toastTimer
+const modal=$('#modal'),toast=$('#toast')
+function notify(msg){(modal.open?modal:document.body).append(toast);toast.hidden=false;toast.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2400)}
+function button(text,action,variant='',extra=''){return '<button class="action '+variant+'" data-action="'+action+'" '+extra+'>'+text+'</button>'}
+function round(ic,action,title,cl=''){return '<button class="round '+cl+'" aria-label="'+title+'" title="'+title+'" data-action="'+action+'">'+icon(ic)+'</button>'}
+function show(title,content,back='',close='close'){
+ modal.classList.remove('studio')
+ cleanup();cleanup=()=>{}
+ modal.innerHTML='<div class="top flex">'+(back?round('ChevronLeft',back,'Kembali'):'')+'<h2 id="title">'+esc(title)+'</h2>'+round('X',close,'Tutup')+'</div><div class="content">'+content+'</div>'
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+modal.addEventListener('close',()=>{pending=null;cleanup();cleanup=()=>{};modal.replaceChildren();render()})
+modal.onclick=e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
+const categories=['Semua','Gratis',...new Set(catalog.map(p=>p.cat))]
+function tile(p,art){
+ const saved=state.saved.includes(p.id)
+ return '<article class="tile"><button data-action="open:'+p.id+'">'+(art?'<img src="'+p.img+'.webp" alt="">':'<span class="square">'+icon(p.ic)+'</span>')+'<strong>'+p.name+'</strong>'+(art?'':'<small>'+p.sub+'</small>')+'<span class="price">'+(entitled(p)?'Pakai lagi':money(p.price))+'</span><span class="go">'+icon('ArrowUpRight')+'</span></button><button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
+}
+function render(){
+ $('#count').hidden=!state.bag.length;$('#count').textContent=state.bag.length
+ $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
+ $('#filters').innerHTML=categories.map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+c+'</button>').join('')
+ const matches=catalog.filter(p=>category==='Semua'||category===p.cat||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
+ $('#grid').innerHTML=matches.slice(0,shown).map(p=>tile(p,false)).join('')
+ $('#more').hidden=matches.length<=shown
+ $('#tally').textContent=category==='Semua'?'120 alat browser dan 1 game':matches.length+' produk · '+category
+}
+$('#quick').innerHTML=['photo','pdf','csv','timer'].map(get).map(p=>'<button data-action="run:'+p.id+'">'+icon(p.ic)+'<span><strong>'+p.name+'</strong><small>'+p.sub+'</small></span></button>').join('')
+render()
+function list(products,remove='',empty='Belum ada produk di sini.'){
+ return products.length?'<div class="list">'+products.map(p=>'<div class="item"><button data-action="open:'+p.id+'"><span class="square">'+icon(p.ic)+'</span><span><b>'+p.name+'</b><small>'+p.sub+'</small></span></button><strong>'+money(p.price)+'</strong>'+(remove?round('Trash2',remove+':'+p.id,'Hapus '+p.name):'')+'</div>').join('')+'</div>':'<div class="empty">'+empty+'</div>'
+}
+function detail(p){
+ const owned=entitled(p),bundle=p.id==='pack',saved=state.saved.includes(p.id)
+ show(p.name,'<div class="art">'+(p.img!=null?'<img src="'+p.img+'.webp" alt="">':icon(p.ic))+'</div><div class="flex"><h3>'+p.sub+'</h3>'+round('Bookmark','save:'+p.id,'Simpan ke koleksi',saved?'saved':'')+'</div><p>'+p.desc+'</p><div class="flex"><b class="total">'+(owned?'Aktif':money(p.price))+'</b><span class="note">'+(p.price?'Simulasi · Tanpa tagihan':'Diproses di browser')+'</span></div>'+
+ (bundle?(owned?'<div class="box">Tersisa '+state.left+' ekspor sampai '+new Date(state.expires).toLocaleDateString('id-ID')+'</div>'+button('Pilih alat','eligible'):button('Tinjau paket','checkout:pack','green')):button(!p.price?'Pakai sekarang':owned?'Gunakan lagi':usePack(p)?'Buka alat · Paket aktif':'Coba pratinjau','run:'+p.id,'green'))+
+ (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
+}
+function search(){
+ show('Cari produk','<input id="query" type="search" placeholder="Cari PDF, jersey, Excel..." aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ const q=$('#query'),hits=$('#hits')
+ q.oninput=()=>{const tokens=q.value.trim().toLowerCase().split(/\s+/)
+ const found=[...catalog,pack].filter(p=>tokens.every(t=>[p.name,p.tags,p.cat,p.sub,money(p.price)].join(' ').toLowerCase().includes(t)))
+ found.sort((a,b)=>Number(b.name.toLowerCase().includes(q.value.toLowerCase()))-Number(a.name.toLowerCase().includes(q.value.toLowerCase())))
+ hits.innerHTML=list(found,'','Tidak ada hasil. Coba “foto” atau “PDF”.')}
+ q.onkeydown=e=>{if(e.key==='Enter')hits.querySelector('button')?.click()};q.oninput();q.focus()
+}
+function bag(){
+ state.bag=state.bag.filter(id=>!entitled(get(id))&&!usePack(get(id)));save();render()
+ const ps=state.bag.map(get)
+ show('Keranjang',list(ps,'remove','Keranjangmu masih kosong.')+(ps.length?'<div class="flex total"><span>Total</span>'+money(ps.reduce((a,p)=>a+p.price,0))+'</div>'+button('Tinjau pesanan','checkout:bag','green'):button('Jelajahi katalog','catalog')))
+}
+let pending=null
+function checkout(ids,after=null){
+ const ps=ids.map(get),sum=ps.reduce((a,p)=>a+p.price,0)
+ pending={ids,after}
+ show('Tinjau pesanan','<div class="box"><strong>Simulasi pembayaran</strong><p>Tidak ada uang yang ditarik. Akses demo tersimpan di browser ini.</p></div>'+ps.map(p=>'<div class="flex"><b>'+p.name+'</b>'+money(p.price)+'</div>').join('')+'<div class="flex"><span>Biaya tambahan</span>Rp0</div><div class="flex total"><span>Total</span>'+money(sum)+'</div><p class="note">'+(ids.some(id=>id!=='pack')?'Ekspor ulang tersedia selama 24 jam. Saat kembali, pilih kembali file dari perangkat. ':'')+(ids.includes('pack')?'Paket berlaku 30 hari untuk 10 ekspor standar.':'')+'</p>'+button('Simulasikan bayar '+money(sum),'pay','green'),after?'resume':'bag')
+}
+function pay(){
+ if(!pending)return
+ const {ids,after}=pending;pending=null
+ if(ids.includes('pack')){state.left=10;state.expires=Date.now()+30*86400000}
+ state.orders.unshift({at:Date.now(),ids});state.bag=state.bag.filter(id=>!ids.includes(id));save();render()
+ if(after){after(true);return}
+ show('Simulasi berhasil','<p>Produkmu bisa digunakan dari Koleksi di perangkat ini.</p>'+list(ids.map(get))+button('Buka koleksi','saved','green'))
+}
+function collection(){
+ const owned=[pack,...catalog].filter(entitled)
+ show('Koleksi',(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
+}
+function account(){
+ show('Akun demo','<div class="flex"><strong>'+esc(demoName())+'</strong><button class="textlink" data-auth="logout">Keluar</button></div><p>Koleksi dan riwayat tersimpan di browser yang kamu gunakan. File kerja tetap di perangkat.</p>'+button('Koleksi saya','saved','alt')+button('Terakhir dipakai','recent','alt')+button('Paket Hemat'+(entitled(pack)?' · '+state.left+' tersisa':''),'pack','alt')+'<h3>Riwayat simulasi</h3>'+(state.orders.length?state.orders.map(o=>'<div class="box"><b>'+o.ids.map(id=>get(id).name).join(', ')+'</b><span class="note">'+new Date(o.at).toLocaleString('id-ID')+' · '+money(o.ids.reduce((s,id)=>s+get(id).price,0))+'</span></div>').join(''):'<p>Belum ada transaksi simulasi.</p>'))
+}
+function act(action){
+ const [k,id]=action.split(':'),p=get(id)
+ switch(k){
+ case 'close':modal.close();break
+ case 'prev':case 'next':offset=(offset+(k==='prev'?5:1))%6;render();break
+ case 'categories':show('Kategori','<div class="list">'+categories.map(c=>'<div class="item"><button data-action="select:'+c+'"><strong>'+c+'</strong></button>'+icon('ChevronRight')+'</div>').join('')+'</div>');break
+ case 'more':shown+=12;render();break
+ case 'select':case 'catalog':case 'filter':shown=12;category=id||'Semua';render();if(k!=='filter'){modal.close();$('#catalog').scrollIntoView()}break
+ case 'saved':collection();break
+ case 'save':case 'unsave':{
+ const was=state.saved.includes(id);state.saved=was?state.saved.filter(i=>i!==id):[id,...state.saved];save();render()
+ if(k==='unsave')collection();else if(modal.open)detail(p)
+ notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
+ case 'search':search();break
+ case 'account':if(demoActive())account();else location.hash='login';break
+ case 'help':show('Bantuan','<h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
+ case 'recent':show('Terakhir dipakai',list(state.recent.map(get),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
+ case 'clear':state.recent=[];save();act('recent');break
+ case 'pack':detail(pack);break
+ case 'eligible':show('Alat dalam paket',list(catalog.filter(usePack)));break
+ case 'open':detail(p);break
+ case 'add':if(!state.bag.includes(id))state.bag.push(id);save();bag();break
+ case 'remove':state.bag=state.bag.filter(i=>i!==id);save();bag();break
+ case 'bag':bag();break
+ case 'checkout':checkout(id==='bag'?[...state.bag]:[id]);break
+ case 'pay':pay();break
+ case 'resume':pending?.after?.(false);pending=null;break
+ case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break
+ }}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)act(b.dataset.action)})
+document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'){e.preventDefault();search()}})
+window.addEventListener('scroll',()=>{const down=$('#catalog').getBoundingClientRect().top<innerHeight/2;document.querySelectorAll('aside a').forEach((a,i)=>a.classList.toggle('active',+down===i))},{passive:true})
+
