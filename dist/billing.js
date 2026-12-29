@@ -6,7 +6,9 @@ const Billing=(()=>{
  const info=mode=>mode==='sandbox'?'Simulasi admin. Kredit uji terpisah dan tidak membuka produk asli.':mode==='off'?'Isi ulang dan pembayaran otomatis belum aktif. Pesanan berbayar masih ditinjau admin.':'Gunakan 1 kredit untuk setiap Rp1 harga produk. Kredit hanya berlaku di MintTuck.'
  const wallet='<a class="bill-link" href="/dashboard/#credit">Lihat transaksi</a>'
  async function api(path='',data){
-  const r=await fetch('/api/billing'+path,{cache:'no-store',method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data&&JSON.stringify(data)})
+  const r=await fetch('/api/billing'+path,{cache:'no-store',signal:AbortSignal.timeout?.(data?45000:18000),method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data&&JSON.stringify(data)}).catch(()=>{
+   throw Error(data?'Belum ada konfirmasi. Periksa riwayat transaksi sebelum mencoba lagi.':'Koneksi terputus. Muat ulang untuk memeriksa transaksi.')
+  })
   const res=await r.json()
   if(!r.ok)throw Error(res.error||'Transaksi gagal.')
   return res
@@ -19,8 +21,10 @@ const Billing=(()=>{
    <small class="bill-${p.state}">${statuses[p.state]}</small>
    ${p.state==='paid'&&p.method==='paymenku'?'<small>Webhook terverifikasi</small>':''}
    ${p.state==='paid'&&p.mode==='live'&&p.kind==='product'&&!p.email?'<a class="bill-link" href="/dashboard/">Buka koleksi →</a>':''}
+   ${p.hold?'<small>Menunggu konfirmasi Paymenku. Jangan bayar lagi.</small>':''}
+   ${p.email&&p.check_note?'<small>'+({network:'Koneksi penyedia gagal',storage:'Periksa penyimpanan transaksi',webhook:'Periksa pengiriman ulang webhook',mismatch:'Data penyedia berbeda',fee:'Biaya belum cocok'})[p.check_note]+'</small>':''}
    ${p.pay_url?'<a class="bill-btn" rel="noreferrer" href="'+safe(p.pay_url)+'">'+(p.mode==='sandbox'?'Buka simulasi':'Bayar di Paymenku')+' ↗</a>':''}
-   ${p.state==='creating'&&!p.email?'<button class="bill-btn" data-resume="'+safe(p.reference)+'">Lanjutkan</button>':''}</div></div>`
+   ${p.state==='creating'&&!p.email&&!p.hold?'<button class="bill-btn" data-resume="'+safe(p.reference)+'">Lanjutkan</button>':''}</div></div>`
  }
  function connectResume(el,mode){
   for(const btn of el.querySelectorAll('[data-resume]'))btn.onclick=async()=>{

@@ -36,7 +36,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker]}))
  t.after(()=>mf.dispose())
  const db=await mf.getD1Database('DB')
- for(const file of ['0001_google','0002_catalog','0003_payments','0004_operations']){
+ for(const file of ['0001_google','0002_catalog','0003_payments','0004_operations','0005_reliability']){
   const parts=readFileSync('migrations/'+file+'.sql','utf8').split(file>='0003'?/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m:';')
   for(const stmt of parts.filter(v=>v.trim()))await db.prepare(stmt).run()
  }
@@ -109,6 +109,14 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
   assert.equal(pending.items.length,2)
   assert.equal((await entry(top)).kind,'topup')
   assert.equal((await history()).filter(x=>x.method==='credit').length,1)
+ }
+ if(!sandbox){
+  const product=(await call('admin/store')).products.find(x=>x.id===3)
+  const change=await mf.dispatchFetch(origin+'/api/admin/products',{method:'PUT',
+    headers:{Origin:origin,Cookie:'__Host-mt_session=admin','Content-Type':'application/json'},
+    body:JSON.stringify({...product,discount:50})})
+  assert.equal(change.status,409)
+  assert.equal((await call('admin/store')).products.find(x=>x.id===3).revision,1)
  }
  assert.equal(p.gross,12305)
  assert.ok(p.pay_url.startsWith('https://paymenku.com/pay/'))
@@ -249,5 +257,73 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
   const item=await db.prepare("SELECT id,updated_at FROM orders WHERE product_id=3").first()
   const restore=await mf.dispatchFetch(origin+'/api/admin/orders',{method:'PUT',headers:{Origin:origin,Cookie:'__Host-mt_session=admin','Content-Type':'application/json'},body:JSON.stringify({...item,status:'restore'})})
   assert.equal(restore.status,409)
+ })
+ if(mode==='live')await t.test('Overlapping top-ups, lost create responses and early signed callbacks',async()=>{
+  const initial=(await call()).balance, count=calls.size
+  const [one,two]=await Promise.all([checkout({pack:'starter'}),checkout({pack:'starter'})])
+  assert.equal(one.reference,two.reference)
+  assert.ok(one.reference)
+  assert.equal(calls.size,count+1)
+  assert.equal((await notify(one,{status:'cancelled'})).status,200)
+  partial=true;invalidLookup=true
+  assert.equal((await checkout({pack:'starter'})).status,503)
+  const pending=(await call()).bills[0]
+  assert.equal(pending.state,'creating')
+  const confirmed={amount_received:'793.00',total_fee:'207.00'}
+  assert.equal((await notify(pending,confirmed,'bad')).status,401)
+  assert.equal((await notify(pending,confirmed)).status,200)
+  assert.equal((await notify(pending,confirmed)).status,200)
+  assert.equal((await call()).balance,initial)
+  invalidLookup=false
+  Object.assign(calls.get(pending.reference),confirmed,{status:'paid'})
+  const result=await call('admin/sync',{})
+  assert.equal(result.count,1)
+  assert.equal((await call()).balance,initial+1050)
+  assert.equal((await notify(pending,confirmed)).status,200)
+  assert.equal((await call()).balance,initial+1050)
+  assert.equal((await db.prepare("SELECT count(*) n FROM receipts WHERE reference=?").bind(pending.reference).first()).n,1)
+  partial=false
+ })
+ if(mode==='live')await t.test('Scheduled recovery retires pay links without granting unverified credit',async()=>{
+  const {makeWorker}=await import('../worker/index.mjs')
+  const invoice=await checkout({pack:'starter'})
+  const initial=(await call()).balance
+  const env={DB:db,PAYMENKU_MODE:'live',PAYMENKU_API_KEY:key}
+  await db.prepare('UPDATE invoices SET created_at=unixepoch()-180 WHERE reference=?').bind(invoice.reference).run()
+  const app=makeWorker(null,async url=>{
+   const d=calls.get(url.split('/').pop())
+   return Response.json({status:'success',data:{...d,status:'paid',is_sandbox:false,payment_channel:'qris'}})
+  })
+  await app.scheduled({},env)
+  const state=(await call()).bills.find(b=>b.reference===invoice.reference)
+  assert.equal(state.pay_url,null)
+  assert.equal(state.hold,true)
+  assert.equal((await call()).balance,initial)
+  assert.equal((await call('admin/report')).maintenance.result,'warning')
+  assert.equal((await entry(invoice)).pay_url,null)
+  assert.equal((await notify(invoice,{amount_received:793,total_fee:207})).status,200)
+  assert.equal((await call()).balance,initial+1050)
+  assert.equal((await call()).bills.find(b=>b.reference===invoice.reference).hold,false)
+  await db.prepare("UPDATE maintenance SET started_at=0").run()
+  await app.scheduled({},env)
+  assert.equal((await call('admin/report')).maintenance.result,'ok')
+  const {deliver}=await import('../worker/operations.mjs')
+  const emailEnv={...env,APP_ORIGIN:origin,RESEND_API_KEY:'mock',RESEND_FROM:'test@example.org'}
+  const attempts=[]
+  const fake=async(url,options)=>{
+   attempts.push(options.headers['Idempotency-Key'])
+   return attempts.length===1?new Response(null,{status:503}):Response.json({id:'mock-id'})
+  }
+  await deliver(emailEnv,fake)
+  const retry=await db.prepare("SELECT * FROM mail_queue WHERE error='503'").first()
+  assert.ok(retry.next_at>Math.floor(Date.now()/1000))
+  await deliver(emailEnv,fake)
+  assert.equal(attempts.filter(k=>k===attempts[0]).length,1)
+  await db.prepare('UPDATE mail_queue SET next_at=0 WHERE id=?').bind(retry.id).run()
+  await deliver(emailEnv,fake)
+  assert.equal(attempts.filter(k=>k===attempts[0]).length,2)
+  const sent=await db.prepare('SELECT * FROM mail_queue WHERE id=?').bind(retry.id).first()
+  assert.ok(sent.sent_at)
+  assert.equal(sent.error,null)
  })
 })

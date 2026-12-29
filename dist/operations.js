@@ -36,6 +36,14 @@ const Ops=(()=>{
   }
   return '<section class="ops-block"><details class="cash-list"><summary>Rincian penerimaan per transaksi</summary><small>Maksimal 100 mutasi terakhir pada periode ini. Belanja dengan saldo kredit tidak menambah uang masuk.</small>'+(r.movements.map(detail).join('')||empty('Belum ada penerimaan.','Wallet'))+'</details></section>'
  }
+ function maintenance(r){
+  const job=r.maintenance
+  const late=job&&Date.now()/1000-job.started_at>1500
+  const title=!job?'Menunggu jadwal pertama':late?'Terlambat':({ok:'Normal',running:'Berjalan',failed:'Gagal',warning:'Perlu diperiksa'})[job.result]
+  return pair('Pemeriksaan otomatis',status(title,!late&&job?.result==='ok'))+
+   (job?'<small>'+time(job.started_at)+' · '+n(job.checked)+' diperiksa · '+n(job.repaired)+' dipulihkan · '+n(job.issues)+' kendala</small>':'')+
+   (r.pending?'<a href="#payments" class="paper-link">Periksa transaksi →</a>':'')
+ }
  let period=30
  async function overview(el){
   const r=await api('admin/report?days='+period)
@@ -51,9 +59,9 @@ const Ops=(()=>{
    <div class="ops-grid">
    ${block('Tren penjualan',chart(r))}
    ${block('Arus pembayaran',pair('Diterima dari pembeli',rp(r.cash))+pair('Termasuk isi ulang',rp(r.topups))+pair('Biaya kanal',r.missing?'Menunggu data':rp(r.fees))+pair('Refund · '+n(r.refunds),rp(r.refund_value))+pair('Bersih',net)+
-   '<small>Top up dihitung saat uang masuk. Belanja kredit hanya masuk penjualan. Refund membalik penerimaan awal. Belum termasuk pajak dan biaya operasional.</small>'+(r.missing?'<button id="sync-money">Sinkronkan biaya</button>':''))}
+   '<small>Top up dihitung saat uang masuk. Belanja kredit hanya masuk penjualan. Refund membalik penerimaan awal. Belum termasuk pajak dan biaya operasional.</small>'+(r.missing||r.pending?'<button id="sync-money">Sinkronkan transaksi</button>':''))}
    ${block('Produk terlaris',r.top.map(p=>pair(esc(p.name)+' · '+n(p.quantity)+'×',rp(p.sales))).join('')||empty('Belum ada penjualan.','ShoppingBag'))}
-   ${block('Operasional',pair('Pesanan manual menunggu',n(db.stats.pending))+pair('Tagihan perlu diperiksa',n(r.pending))+pair('Saldo negatif',n(r.debt))+pair('Email Resend',status(r.ready?'Dikonfigurasi':'Belum disetel',r.ready))+pair('Drive privat',status(r.privateDrive?'Dikonfigurasi':'Belum disetel',r.privateDrive))+'<small>Email diterima penyedia '+n(r.mail.sent)+' · Antre '+n(r.mail.queued)+' · Gagal '+n(r.mail.failed)+'</small>')}
+   ${block('Operasional',maintenance(r)+pair('Pesanan manual menunggu',n(db.stats.pending))+pair('Tagihan perlu diperiksa',n(r.pending))+pair('Saldo negatif',n(r.debt))+pair('Email Resend',status(r.ready?'Dikonfigurasi':'Belum disetel',r.ready))+pair('Drive privat',status(r.privateDrive?'Dikonfigurasi':'Belum disetel',r.privateDrive))+'<small>Email diterima penyedia '+n(r.mail.sent)+' · Antre '+n(r.mail.queued)+' · Gagal '+n(r.mail.failed)+'</small>')}
    </div>
    ${movements(r)}
    ${block('Pengembalian dana',r.refundList.map(p=>`<div class="row"><div class="name"><strong>${esc(p.email)}</strong><small>${time(p.refunded)} · ${esc(p.reference)}</small></div>${rp(p.gross)}${invoice(p.reference)}</div>`).join('')||empty('Tidak ada refund pada periode ini.','RotateCcw'))}
@@ -62,7 +70,7 @@ const Ops=(()=>{
   const sync=el.querySelector('#sync-money')
   if(sync)sync.onclick=async()=>{
    sync.disabled=true
-   try{const d=await api('admin/sync','POST',{});notify(d.count+' transaksi diperbarui.');await overview(el)}catch(e){error(e);sync.disabled=false}
+   try{const d=await api('admin/sync','POST',{});notify(d.count+' diperbarui · '+d.issues+' kendala.');await overview(el)}catch(e){error(e);sync.disabled=false}
   }
  }
  function customers(el){

@@ -108,10 +108,24 @@ async function submitOrder(){
  '<p>'+esc(error|| (wait?'Produk berbayar menunggu persetujuan admin. Cek status pesanan di dashboard.':'Tautan unduhan tersedia di koleksi akunmu.'))+'</p>'+
  '<a class="action green" href="/dashboard/'+(wait||error?'#history':'')+'">'+(wait||error?'Lihat pesanan':'Buka koleksi saya')+'</a>')
 }
+let catalogReady=false,catalogRequest=null
+function refreshCatalog(){
+ if(!catalogRequest)catalogRequest=syncCatalog().finally(()=>{catalogRequest=null})
+ return catalogRequest
+}
+async function readStore(url){
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout?.(9000)})
+   if(attempt||![502,503,504].includes(res.status))return res
+  }catch(e){if(attempt)throw e}
+  await new Promise(resolve=>setTimeout(resolve,400))
+ }
+}
 async function syncCatalog(){
- const res=await fetch('/api/catalog',{cache:'no-store'})
+ const res=await readStore('/api/catalog')
  if(!res.ok)throw Error('catalog')
- if(!res.headers.get('content-type')?.includes('application/json'))return
+ if(!res.headers.get('content-type')?.includes('application/json'))throw Error('catalog')
  const {categories,subcategories,products}=await res.json()
  const groups=new Map(categories.map(c=>[c.id,c.name]))
  const base=new Map(digitalProducts.map(t=>[t.number,t]))
@@ -129,11 +143,12 @@ async function syncCatalog(){
  }
  productCategories.splice(1,productCategories.length-1,...groups.values())
  digitalProducts.splice(0,digitalProducts.length,...types)
+ catalogReady=true
  document.querySelectorAll('[data-segment="produk-digital"] b').forEach(b=>b.textContent=types.length)
  if(!modal.open&&(!page||!location.hash))routeCatalog()
  const id=location.hash.match(/^#item-(\d+)$/)?.[1]
  if(id)await sessionReady
- if(id&&listings.has('real-'+id)){
+ if(id&&location.hash==='#item-'+id&&listings.has('real-'+id)){
   const p=listings.get('real-'+id)
   history.replaceState(null,'',shelfPath(p.parent));routeCatalog();shopDetail(p)
  }

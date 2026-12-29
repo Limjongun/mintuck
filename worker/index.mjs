@@ -1,4 +1,5 @@
-import {operations,deliver,reconcile} from './operations.mjs'
+import {checkInvoices} from './recovery.mjs'
+import {operations,deliver} from './operations.mjs'
 import {billing,billingMode} from './billing.mjs'
 import {storeApi} from './store.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
@@ -102,7 +103,17 @@ async function complete(req,env,params,keys,send){
 export function makeWorker(keys=googleKeys,send=fetch){
   return {
    async scheduled(event,env){
-    await Promise.all([deliver(env,send),reconcile(env,send)])
+    const started=now()
+    const lock=await env.DB.prepare(`INSERT INTO maintenance(task,started_at,result) VALUES('cron',?,'running')
+     ON CONFLICT(task) DO UPDATE SET started_at=excluded.started_at,result='running'
+     WHERE maintenance.started_at<excluded.started_at-120 RETURNING started_at`).bind(started).first()
+    if(!lock)return
+    const [checks,mail]=await Promise.allSettled([checkInvoices(env,send),deliver(env,send)])
+    const failed=checks.status==='rejected'||mail.status==='rejected'
+    const {checked=0,count=0,issues=0}=checks.value||{}
+    await env.DB.prepare(`UPDATE maintenance SET finished_at=unixepoch(),result=?,checked=?,repaired=?,issues=?
+     WHERE task='cron' AND started_at=?`).bind(failed?'failed':issues?'warning':'ok',checked,count,issues,started).run()
+    if(failed)throw Error('Periodic maintenance failed')
    },
    async fetch(req,env,ctx){
     const finish=async task=>{
@@ -120,16 +131,16 @@ export function makeWorker(keys=googleKeys,send=fetch){
     const logout = path==='/api/auth/logout'
     if(path.startsWith('/api/auth/')&&req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
     try{
-      if(path==='/api/paymenku/webhook')return finish(billing(req,env,null,send))
+      if(path==='/api/paymenku/webhook')return await finish(billing(req,env,null,send))
       const token = readCookie(req,SESSION)
       if(!path.startsWith('/api/auth/')||path==='/api/auth/session'){
         if(path==='/api/catalog'||path.startsWith('/api/cover/'))return storeApi(req,url,env.DB,null)
         const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
           .bind(await hash(token),now()).first() : null
-        if(path==='/api/billing'||path.startsWith('/api/billing/'))return finish(billing(req,env,user,send))
+        if(path==='/api/billing'||path.startsWith('/api/billing/'))return await finish(billing(req,env,user,send))
         if(/^\/api\/(?:notifications|profile|favorites|tickets|downloads|invoice\/[^/]+|admin\/(?:report|sync|customers|downloads|tickets))$/.test(path))return await operations(req,env,user,send)
         const automatic=billingMode(env)==='live'||(billingMode(env)==='sandbox'&&user?.role==='admin')
-        return path==='/api/auth/session'?json({user}):finish(storeApi(req,url,env.DB,user,automatic,env,send))
+        return path==='/api/auth/session'?json({user}):await finish(storeApi(req,url,env.DB,user,automatic,env,send))
       }
       if(logout){
         if(req.headers.get('Origin')!==env.APP_ORIGIN) return json({error:'origin'},403)

@@ -128,7 +128,7 @@ export async function storeApi(req,url,db,user,automatic=false,env={DB:db},send=
      ORDER BY o.updated_at DESC,o.id DESC`,user.id)]
    if(url.searchParams.get('history')==='1'){
     statements.push(sql(`SELECT i.reference,i.state,i.method,i.channel,i.kind,i.created_at,i.base,i.gross,i.units,
-      CASE WHEN i.state='pending' THEN i.pay_url END AS pay_url,
+      (i.check_note='webhook' OR i.early_event IS NOT NULL) AS hold,CASE WHEN i.state='pending' AND i.early_event IS NULL AND COALESCE(i.check_note,'')!='webhook' THEN i.pay_url END AS pay_url,
       it.product_id,it.name,it.price
       FROM invoices i LEFT JOIN invoice_items it
         ON it.reference=i.reference AND it.user_id=i.user_id AND it.mode=i.mode
@@ -256,10 +256,10 @@ export async function storeApi(req,url,db,user,automatic=false,env={DB:db},send=
    if(b.thumbnail!==undefined)data.thumbnail=imageData(b.thumbnail)
   }
   const keys=Object.keys(data)
-  const statement=id?'UPDATE '+table+' SET '+keys.map(k=>k+'=?').join(',')+(table==='products'?',revision=revision+1 WHERE id=? AND revision=?':' WHERE id=?'):
+  const statement=id?'UPDATE '+table+' SET '+keys.map(k=>k+'=?').join(',')+(table==='products'?",revision=revision+1 WHERE id=? AND revision=? AND NOT EXISTS(SELECT 1 FROM invoice_items WHERE product_id=products.id AND reserved=1 AND mode='live')" :' WHERE id=?'):
    'INSERT INTO '+table+'('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')'
   const result=await sql(statement+' RETURNING id',...Object.values(data),...(id?[id]:[]),...(id&&table==='products'?[num(b.revision)]:[])).first()
-  return result?reply(result):fail('Data berubah. Muat ulang.',409)
+  return result?reply(result):fail(table==='products'?'Produk berubah atau masih dalam tagihan aktif. Periksa pesanan lalu muat ulang.':'Data berubah. Muat ulang.',409)
  }catch(e){
   if(e instanceof InputError)return fail(e.message,400)
   if(e instanceof SyntaxError)return fail('JSON tidak valid.',400)

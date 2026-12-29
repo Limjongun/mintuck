@@ -1,3 +1,5 @@
+import {checkInvoices} from './recovery.mjs'
+export {settlement} from './recovery.mjs'
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{headers,status})
 const fail=(error,status=400)=>json({error},status)
@@ -9,33 +11,6 @@ const label=r=>r.method==='credit'?amount(r.base)+' kredit':idr(r.gross)
 const channel=r=>({manual:'Manual',free:'Gratis',credit:'Kredit MintTuck'}[r.method]||r.channel.toUpperCase())
 const date=t=>new Date(t*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'long',timeStyle:'short'})+' WIB'
 export const emailReady=env=>!!(env.RESEND_API_KEY&&env.RESEND_FROM)
-export function settlement(b,gross){
- const parse=x=>/^\d+(?:\.0+)?$/.test(String(x))&&Number.isSafeInteger(+x)?+x:NaN
- const net=parse(b.amount_received),fee=parse(b.total_fee)
- if(!Number.isSafeInteger(net)||!Number.isSafeInteger(fee)||net+fee!==gross)return [null,null]
- return [net,fee]
-}
-export async function reconcile(env,send){
- if(env.PAYMENKU_MODE!=='live'||!env.PAYMENKU_API_KEY?.startsWith('sk_live_'))return 0
- const db=env.DB
- const {results}=await db.prepare("SELECT reference,trx,gross,channel FROM invoices WHERE mode='live' AND method='paymenku' AND state IN ('paid','refunded') AND received IS NULL ORDER BY paid_at DESC LIMIT 5").all()
- let count=0
- for(const row of results){
-  try{
-   const r=await send('https://paymenku.com/api/v1/check-status/'+encodeURIComponent(row.reference),{headers:{Authorization:'Bearer '+env.PAYMENKU_API_KEY},redirect:'manual',signal:AbortSignal.timeout(7000)})
-   if(!r.ok)continue
-   const body=await r.json()
-   if(body?.status!=='success')continue
-   const b=body.data
-   if(b?.reference_id!==row.reference||b.trx_id!==row.trx||b.is_sandbox!==false||Number(b.amount)!==row.gross||(b.payment_channel?.code??b.payment_channel)!==row.channel||!['paid','refunded'].includes(b.status))continue
-   const [net,fee]=settlement(b,row.gross)
-   if(net===null)continue
-   const result=await db.prepare('UPDATE invoices SET received=?,fee=? WHERE reference=? AND received IS NULL').bind(net,fee,row.reference).run()
-   count+=result.meta.changes
-  }catch{}
- }
- return count
-}
 async function report(env,url){
  const days=Number(url.searchParams.get('days')||30)
  if(![1,7,30,90,365].includes(days))return fail('Rentang tidak valid.')
@@ -68,10 +43,11 @@ async function report(env,url){
  q(`SELECT json_extract(j.value,'$.id') product_id,MAX(json_extract(j.value,'$.name')) name,COUNT(*) quantity,SUM(json_extract(j.value,'$.price')) sales
  FROM receipts r,json_each(r.items) j WHERE r.issued>=? AND r.kind='product' AND r.refunded IS NULL GROUP BY product_id ORDER BY sales DESC LIMIT 8`,start),
  q(`SELECT SUM(sent_at IS NOT NULL) sent,SUM(sent_at IS NULL AND attempts<5 AND created_at>unixepoch()-86400) queued,SUM(sent_at IS NULL AND (attempts>=5 OR created_at<=unixepoch()-86400)) failed FROM mail_queue`),
- q(`SELECT count(*) pending FROM invoices WHERE mode='live' AND state IN ('creating','review')`),
- q(flow+`SELECT reference,channel,method,t,kind,gross,net,reversal FROM movements WHERE method IN ('manual','paymenku') ORDER BY t DESC,reversal DESC,reference DESC LIMIT 100`,start,start)
+ q(`SELECT count(*) pending FROM invoices WHERE mode='live' AND (state IN ('creating','review') OR (state='pending' AND (check_note IS NOT NULL OR early_event IS NOT NULL)))`),
+ q(flow+`SELECT reference,channel,method,t,kind,gross,net,reversal FROM movements WHERE method IN ('manual','paymenku') ORDER BY t DESC,reversal DESC,reference DESC LIMIT 100`,start,start),
+ q("SELECT * FROM maintenance WHERE task='cron'")
  ])
- return json({start,days,movements:data[8].results,...data[0].results[0],series:data[1].results,...data[2].results[0],...data[3].results[0],refundList:data[4].results,top:data[5].results,mail:data[6].results[0],...data[7].results[0],ready:emailReady(env),privateDrive:!!env.DRIVE_SERVICE_ACCOUNT_JSON})
+ return json({start,days,maintenance:data[9].results[0]||null,movements:data[8].results,...data[0].results[0],series:data[1].results,...data[2].results[0],...data[3].results[0],refundList:data[4].results,top:data[5].results,mail:data[6].results[0],...data[7].results[0],ready:emailReady(env),privateDrive:!!env.DRIVE_SERVICE_ACCOUNT_JSON})
 }
 function invoice(r){
  const currency=n=>r.method==='credit'?amount(n)+' kredit':idr(n)
@@ -176,7 +152,7 @@ export async function operations(req,env,user,send){
   await q('UPDATE mail_queue SET read_at=? WHERE id<=? AND read_at IS NULL AND reference IN (SELECT reference FROM receipts WHERE user_id=?)',now(),b.through,uid).run()
   return json({ok:true})
  }
- if(path==='/api/admin/sync')return json({count:await reconcile(env,send)})
+ if(path==='/api/admin/sync')return json(await checkInvoices(env,send,true))
  if(path==='/api/profile'){
   if(!str('display',70)||typeof b.company!=='string'||b.company.length>100)return fail('Periksa nama dan organisasi.')
   await q('INSERT INTO profiles VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET display=excluded.display,company=excluded.company,updated_at=excluded.updated_at',uid,str('display',70),str('company',100),now()).run()

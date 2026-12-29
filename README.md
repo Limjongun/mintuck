@@ -16,7 +16,7 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 ### Menerbitkan produk
 
 1. Di halaman Admin, pilih Tambah produk. Pilih kategori dan subkategori. Isi nama, format, lisensi, harga, diskon bulat 0–100%, maksimal 15 tag dan nomor kartu yang unik di subkategori itu. Worker menghitung harga akhir dan membulatkan ke rupiah terdekat.
-2. Pilih sampul publik dan hingga empat pratinjau tambahan. Browser mengompres JPG, PNG atau WebP menjadi JPEG sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
+2. Pilih sampul publik dan hingga empat pratinjau tambahan. Saat ada tagihan aktif, editor menahan perubahan produk hingga tagihan selesai. Browser mengompres JPG, PNG atau WebP menjadi JPEG sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
 3. Tempel tautan berbagi satu file dari drive.google.com. Untuk beberapa file, unggah sebagai ZIP. Tautan tersimpan di D1. File produk tetap di Drive milik pengelola.
 4. Pilih Terbit lalu Simpan. Draf tidak tampil di katalog dan menonaktifkan unduhan. Arsip menyembunyikan produk sambil mempertahankan akses pesanan yang sudah disetujui. Produk yang pernah dipesan tidak bisa dihapus.
 5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Saat Paymenku nonaktif, periksa pembayaran secara manual dan setujui pesanan di Admin. Saat live, pembelian otomatis memakai Paymenku atau saldo kredit. Lihat [arsitektur dan aktivasi pembayaran](PAYMENKU.md).
@@ -29,7 +29,7 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 
 ### Pengiriman dan pencabutan
 
-Tombol Unduh dan Salin memakai alamat MintTuck. Worker memeriksa akun pemilik dan status akses melalui `/api/download/{id}`, lalu mengirim isi berkas tanpa meneruskan URL, cookie, atau redirect dari Drive. Riwayat mencatat penyerahan respons, tanpa memastikan penyimpanan selesai di perangkat. Batas per akun dan produk adalah 10 permintaan dalam satu jam. Admin dapat mencabut dan memulihkan akses lewat Pesanan. Refund penuh mencegah pemulihan akses transaksi tersebut.
+Tombol Unduh dan Salin memakai alamat MintTuck. Worker memeriksa akun pemilik dan status akses melalui `/api/download/{id}`, lalu mengirim isi berkas tanpa meneruskan URL, cookie, atau redirect dari Drive. Riwayat mencatat penyerahan respons, tanpa memastikan penyimpanan selesai di perangkat. Batas per akun dan produk adalah 10 permintaan dalam satu jam. Jika koneksi ke Drive terputus sebelum pengiriman dimulai atau Drive mengembalikan 502, 503 atau 504, Worker mencoba satu kali lagi dalam jatah permintaan yang sama. Akses dan revisi produk diperiksa kembali sebelum file dikirim. Admin dapat mencabut dan memulihkan akses lewat Pesanan. Refund penuh mencegah pemulihan akses transaksi tersebut.
 
 Untuk berkas berbayar, aktifkan Google Drive API, buat akun layanan khusus, lalu simpan JSON lengkap sebagai secret Worker `DRIVE_SERVICE_ACCOUNT_JSON`. Bagikan file berizin terbatas sebagai Viewer ke `client_email` akun layanan. Uji menggunakan akun pembeli. Gunakan file biner, ekspor dokumen Google terlebih dahulu. Tanpa konfigurasi ini hanya file publik yang dapat diambil langsung dan CSV bawaan yang dapat dilayani. Hapus izin lama yang tidak diperlukan. MintTuck tidak dapat membatalkan salinan file yang sudah diunduh atau mengendalikan tautan publik di luar aplikasi.
 
@@ -39,11 +39,11 @@ Di Admin → Produk → Impor CSV, unduh template. Pakai ID subkategori dan posi
 
 ### Ringkasan, invoice dan notifikasi
 
-Terapkan [migrasi 0004](migrations/0004_operations.sql) sebelum deploy. Migrasi membuat invoice transaksi lama tanpa mengirim email. Dashboard admin menampilkan data live dengan batas hari WIB. Penjualan produk mencakup belanja kredit. Penerimaan bersih menghitung pembayaran langsung dan isi ulang sekali saja, dikurangi biaya penyedia dan pembalikan penerimaan awal saat refund. Nilai ini belum memperhitungkan biaya operasional atau pajak. Kredit beredar hanya menjumlah saldo positif. Saldo negatif disajikan terpisah.
+Terapkan semua migrasi sampai [0005](migrations/0005_reliability.sql) sebelum deploy. Migrasi membuat invoice transaksi lama tanpa mengirim email. Dashboard admin menampilkan data live dengan batas hari WIB. Penjualan produk mencakup belanja kredit. Penerimaan bersih menghitung pembayaran langsung dan isi ulang sekali saja, dikurangi biaya penyedia dan pembalikan penerimaan awal saat refund. Nilai ini belum memperhitungkan biaya operasional atau pajak. Kredit beredar hanya menjumlah saldo positif. Saldo negatif disajikan terpisah.
 
 Pembeli dapat melihat [notifikasi](https://minttuck.ekoalem55.workers.dev/dashboard/#notifications) dan mencetak invoice melalui Riwayat pesanan. Email opsional berisi tautan terautentikasi ke invoice dan koleksi. Tambahkan secret Worker `RESEND_API_KEY` serta variabel `RESEND_FROM` berisi alamat pengirim dari domain terverifikasi. Gunakan Settings → Variables and Secrets pada Worker. Jangan simpan kunci di repositori. Setelah konfigurasi, uji satu transaksi dan periksa status pengiriman di Ringkasan serta kotak masuk. Status terkirim menunjukkan penerimaan oleh API Resend.
 
-Cron setiap 10 menit memeriksa data biaya yang belum lengkap serta mengulangi pengiriman tertunda. Email mempunyai kunci unik per referensi dan peristiwa dengan maksimal lima percobaan dalam 24 jam. Saat Resend diaktifkan, pesan yang masih dalam jendela ini dapat terkirim. Konfigurasi Drive dan email di Ringkasan menunjukkan keberadaan variabel. Uji akses dan pengiriman asli tetap diperlukan.
+Cron setiap 10 menit memeriksa tagihan tertahan, data biaya yang belum lengkap, dan pengiriman email tertunda. Admin dapat memantau hasil dan waktu eksekusi di Ringkasan. Lihat [panduan pemulihan](PAYMENKU.md#pemulihan-tagihan). Email mempunyai kunci unik per referensi dan peristiwa dengan maksimal lima percobaan dalam 24 jam. Saat Resend diaktifkan, pesan yang masih dalam jendela ini dapat terkirim. Konfigurasi Drive dan email di Ringkasan menunjukkan keberadaan variabel. Uji akses dan pengiriman asli tetap diperlukan.
 
 ## Kartu produk digital
 

@@ -1,4 +1,4 @@
-import {settlement} from './operations.mjs'
+import {applyEvent,paymentLink,savePending,recoverOne} from './recovery.mjs'
 const api='https://paymenku.com/api/v1'
 const packages=[
  {id:'starter',price:1000,units:1050},
@@ -15,8 +15,7 @@ export function billingMode(env){
  if(!['live','sandbox'].includes(mode)||!env.PAYMENKU_WEBHOOK_SECRET||!env.PAYMENKU_API_KEY?.startsWith(sandbox(env)?'sk_test_':'sk_live_'))return 'off'
  return mode
 }
-const idr=x=>/^\d+(?:\.0+)?$/.test(String(x))&&Number.isSafeInteger(Number(x))?Number(x):NaN
-const publicBill=p=>({reference:p.reference,state:p.state,kind:p.kind,method:p.method,base:p.base,gross:p.gross,units:p.units,label:p.label,created_at:p.created_at,mode:p.mode,channel:p.channel,pay_url:p.state==='pending'?p.pay_url:null})
+const publicBill=p=>({reference:p.reference,state:p.state,kind:p.kind,method:p.method,base:p.base,gross:p.gross,units:p.units,label:p.label,created_at:p.created_at,mode:p.mode,channel:p.channel,hold:p.check_note==='webhook'||!!p.early_event,pay_url:p.state==='pending'&&!p.early_event&&p.check_note!=='webhook'?p.pay_url:null})
 const sumSql='SELECT COALESCE(SUM(delta),0) AS balance FROM credit_log WHERE user_id=? AND mode=?'
 async function gateway(env,send,path,data){
  const headers={Authorization:'Bearer '+env.PAYMENKU_API_KEY,'Content-Type':'application/json'}
@@ -32,35 +31,22 @@ async function channels(env,send){
    code:c.code,name:c.name,min:Math.max(1000,Number(c.min_amount)||1000),max:Number(c.max_amount)||Number.MAX_SAFE_INTEGER
  }))
 }
-function paymentLink(p,data,lookup=false){
- if(!data||data.reference_id!==p.reference||data.status!=='pending')return null
- const amount=idr(data.amount),test=p.mode==='sandbox'
- if(!Number.isSafeInteger(amount)||amount<p.base||typeof data.trx_id!=='string'||!data.trx_id.startsWith(test?'SBOX':'IDP'))return null
- const channel=data.payment_channel?.code??data.payment_channel
- if((lookup||channel!=null)&&channel!==p.channel)return null
- if((lookup||data.is_sandbox!=null)&&data.is_sandbox!==test)return null
- let dest
- try{dest=new URL(data.pay_url)}catch{return null}
- if(dest.origin!=='https://paymenku.com'||dest.username||dest.password||dest.pathname!=='/pay/'+data.trx_id)return null
- if(test){
-  const simulator=data.simulator_url||data.payment_info?.simulator_url
-  if(simulator)try{
-   const link=new URL(simulator)
-   if(link.origin===dest.origin&&!link.username&&!link.password)dest=link
-  }catch{}
- }
- return {trx:data.trx_id,url:dest.href,amount}
-}
 async function sendBill(env,send,user,p,resume=false){
  if(p.state!=='creating')return reply(publicBill(p))
  const query=env.DB.prepare.bind(env.DB)
  const lookup=()=>gateway(env,send,'/check-status/'+encodeURIComponent(p.reference))
  const waiting=()=>error('Tagihan belum terkonfirmasi. Lanjutkan transaksi yang sama dari riwayat.',503)
+ async function fromLookup(result){
+  if(!result.ok)return waiting()
+  const outcome=await recoverOne(env,p,result.data)
+  if(outcome==='mismatch')return waiting()
+  return reply(publicBill(await query('SELECT * FROM invoices WHERE reference=?').bind(p.reference).first()))
+ }
  let link
  if(resume){
   const prior=await lookup()
-  if(prior.ok)link=paymentLink(p,prior.data,true)
-  if(!link&&prior.status!==404)return waiting()
+  if(prior.status!==404)return fromLookup(prior)
+  if(p.early_event||now()-p.created_at<30)return waiting()
  }
  if(!link){
   if(now()-p.created_at>23*3600)return error('Transaksi perlu diperiksa admin. Jangan membuat pembayaran kedua.',409)
@@ -72,17 +58,15 @@ async function sendBill(env,send,user,p,resume=false){
   if(!link){
    // A partial create response or timeout can still leave a valid invoice at Paymenku.
    const check=await lookup()
-   link=check.ok&&paymentLink(p,check.data,true)
+   if(check.ok)return fromLookup(check)
    if(!link&&check.status===404&&[400,401,403,404,422].includes(res?.status)){
-    await query("UPDATE invoices SET state='failed',updated_at=? WHERE reference=? AND state='creating'").bind(now(),p.reference).run()
+    await query("UPDATE invoices SET state='failed',updated_at=? WHERE reference=? AND state='creating' AND early_event IS NULL").bind(now(),p.reference).run()
     return error('Paymenku menolak transaksi. Periksa konfigurasi, kanal dan nominal.',422)
    }
    if(!link)return waiting()
   }
  }
- const saved=await query("UPDATE invoices SET state='pending',trx=?,pay_url=?,gross=?,updated_at=? WHERE reference=? AND state='creating' RETURNING *")
-  .bind(link.trx,link.url,link.amount,now(),p.reference).first()
- return reply(publicBill(saved||await query('SELECT * FROM invoices WHERE reference=?').bind(p.reference).first()))
+ return reply(publicBill(await savePending(env,p,link)))
 }
 async function verify(req,secret,raw){
  const ts=req.headers.get('X-PaymenKu-Timestamp'),sig=req.headers.get('X-PaymenKu-Signature')
@@ -103,34 +87,8 @@ async function webhook(req,env,mode){
  if(b?.event!=='payment.status_updated'||b.is_sandbox!==(mode==='sandbox')||typeof b.reference_id!=='string'||!b.trx_id)return error('Event',400)
  const row=await env.DB.prepare("SELECT * FROM invoices WHERE reference=? AND mode=? AND method='paymenku'").bind(b.reference_id,mode).first()
  if(!row)return error('Reference',404)
- if(row.state==='creating')return error('Retry',503)
- if(row.trx!==b.trx_id||row.gross!==idr(b.amount)||row.channel!==b.payment_channel)return error('Mismatch',409)
- const status=b.status
- if(!['paid','pending','cancelled','failed','expired','refunded'].includes(status))return error('Status',400)
- // A verified payment retry may fill a missing fee, never repeat fulfilment.
- if(status==='paid'&&row.state==='paid'&&row.received==null){
-  const [net,fee]=settlement(b,row.gross)
-  if(net!==null)await env.DB.prepare("UPDATE invoices SET received=?,fee=? WHERE reference=? AND received IS NULL").bind(net,fee,row.reference).run()
- }
- if(status==='pending'||row.state===status||row.state==='refunded')return reply({ok:true})
- if(row.state==='paid'&&status!=='refunded')return reply({ok:true})
- // An unexpected late settlement requires reconciliation. Never issue twice.
- let next=status
- if(row.state!=='pending'&&row.state!=='paid'){
-  if(status!=='paid')return reply({ok:true})
-  next='review'
- }
- if(status==='refunded'&&row.state!=='paid')next='review'
- // Validate the reserved revision and grant access in a single statement.
- const [net,fee]=status==='paid'?settlement(b,row.gross):[null,null]
- const effect=await env.DB.prepare(`UPDATE invoices SET state=CASE
-   WHEN ?='paid' AND kind='product' AND EXISTS (
-    SELECT 1 FROM invoice_items i JOIN products p ON i.product_id=p.id WHERE i.reference=invoices.reference
-    AND (p.status<>'published' OR p.revision<>i.revision OR p.price<>i.price)
-   ) THEN 'review' ELSE ? END,updated_at=?,received=COALESCE(?,received),fee=COALESCE(?,fee)
-   WHERE reference=? AND state=?`).bind(next,next,now(),net,fee,row.reference,row.state).run()
- if(!effect.meta.changes)return error('Retry',503)
- return reply({ok:true})
+ const code=await applyEvent(env,row,b)
+ return code===200?reply({ok:true}):error(code===409?'Mismatch':code===400?'Status':'Retry',code)
 }
 async function create(env,user,send,mode,b){
  const db=env.DB
@@ -141,10 +99,14 @@ async function create(env,user,send,mode,b){
  if(previous&&previous.intent!==intent)return error('Permintaan berubah. Periksa riwayat transaksi.',409)
  if(previous)return sendBill(env,send,user,previous,true)
  const pack=b.pack&&packages.find(p=>p.id===b.pack)
+ const active=()=>db.prepare(`SELECT * FROM invoices WHERE user_id=? AND mode=? AND kind='topup' AND base=? AND units=?
+  AND state IN ('creating','pending')`).bind(user.id,mode,pack.price,pack.units).first()
  const items=[]
  let base,units=0,label
  if(b.pack){
   if(!pack||b.method!=='paymenku'||b.items?.length)return error('Paket tidak valid.')
+  const open=await active()
+  if(open)return reply(publicBill(open))
   base=pack.price;units=pack.units;label=units.toLocaleString('id-ID')+' kredit'
  }else{
   if(!Array.isArray(b.items)||!b.items.length||b.items.length>40)return error('Pilih 1 sampai 40 produk.')
@@ -176,7 +138,14 @@ async function create(env,user,send,mode,b){
    .bind(ref,user.id,mode,p.id,p.revision,p.price,user.id,p.id,p.name,p.price,p.revision))
  }
  if(credit)batch.push(db.prepare("UPDATE invoices SET state='paid',gross=base WHERE reference=? AND state='creating'").bind(ref))
- await db.batch(batch)
+ try{await db.batch(batch)}catch(e){
+  // A concurrent tab may have completed the same request while this one was validating it.
+  const other=await db.prepare('SELECT * FROM invoices WHERE user_id=? AND request_key=? AND mode=?').bind(user.id,b.key,mode).first()
+  if(other)return other.intent===intent?reply(publicBill(other)):error('Permintaan berubah. Periksa riwayat transaksi.',409)
+  const open=pack&&await active()
+  if(open)return reply(publicBill(open))
+  throw e
+ }
  const saved=await db.prepare('SELECT * FROM invoices WHERE reference=?').bind(ref).first()
  return sendBill(env,send,user,saved)
 }
@@ -191,16 +160,16 @@ export async function billing(req,env,user,send){
    const data=await db.batch([
     db.prepare(sumSql).bind(user.id,scope),
     db.prepare(`SELECT i.*, (SELECT json_group_array(product_id) FROM invoice_items WHERE reference=i.reference AND reserved=1) AS reserved_ids
-      FROM invoices i WHERE i.user_id=? AND i.mode=? ORDER BY i.rowid DESC LIMIT 50`).bind(user.id,scope),
+      FROM invoices i WHERE i.user_id=? AND i.mode=? ORDER BY (i.state IN ('creating','pending','review')) DESC,i.rowid DESC LIMIT 50`).bind(user.id,scope),
     db.prepare('SELECT l.delta,l.event,l.created_at,i.label FROM credit_log l JOIN invoices i ON l.reference=i.reference WHERE l.user_id=? AND l.mode=? ORDER BY l.id DESC LIMIT 50').bind(user.id,scope)
    ])
    return reply({mode:enabled?mode:'off',packages,balance:data[0].results[0].balance,bills:data[1].results.map(p=>({...publicBill(p),reservedIds:JSON.parse(p.reserved_ids||'[]')})),ledger:data[2].results})
   }
   if(path==='/api/billing/admin'&&req.method==='GET'){
    if(user.role!=='admin')return error('Khusus admin.',403)
-   const result=await db.prepare('SELECT i.*,u.email FROM invoices i JOIN users u ON u.id=i.user_id ORDER BY i.rowid DESC LIMIT 100').all()
+   const result=await db.prepare("SELECT i.*,u.email FROM invoices i JOIN users u ON u.id=i.user_id ORDER BY (i.state IN ('creating','review') OR i.check_note IS NOT NULL) DESC,i.rowid DESC LIMIT 100").all()
    return reply({mode,apiKey:!!env.PAYMENKU_API_KEY,webhookSecret:!!env.PAYMENKU_WEBHOOK_SECRET,
-    callback:env.APP_ORIGIN+'/api/paymenku/webhook',bills:result.results.map(p=>({...publicBill(p),email:p.email,trx:p.trx,pay_url:null}))})
+    callback:env.APP_ORIGIN+'/api/paymenku/webhook',bills:result.results.map(p=>({...publicBill(p),email:p.email,trx:p.trx,pay_url:null,check_note:p.check_note}))})
   }
   if(!enabled)return error('Paymenku belum aktif.',503)
   if(path==='/api/billing/channels'&&req.method==='GET')return reply({channels:await channels(env,send)})

@@ -16,7 +16,7 @@ async function drive(p,env,send){
  const src=new URL(p.drive_url),id=src.pathname.match(/^\/file\/d\/([\w-]+)\//)?.[1]
  if(src.origin!=='https://drive.google.com'||!id)throw Error('file')
  const resource=src.searchParams.get('resourcekey')
- const init={headers:{},redirect:'manual',}
+ const init={headers:{},redirect:'manual'}
  let url
  if(env.DRIVE_SERVICE_ACCOUNT_JSON){
   url='https://www.googleapis.com/drive/v3/files/'+id+'?alt=media&supportsAllDrives=true'
@@ -25,11 +25,19 @@ async function drive(p,env,send){
  }else{
   url='https://drive.usercontent.google.com/download?export=download&confirm=t&id='+id+(resource?'&resourcekey='+encodeURIComponent(resource):'')
  }
- const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),25000)
+ // Only retry the idempotent file GET before a stream has been handed to the client.
  let res
- try{res=await send(url,{...init,signal:controller.signal})}finally{clearTimeout(timer)}
- if(res.status!==200||/html|json|xml/i.test(res.headers.get('content-type')||'')&&!res.headers.get('content-disposition')){
+ for(let attempt=0;attempt<2;attempt++){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),15000)
+  try{
+   res=await send(url,{...init,signal:controller.signal})
+   if(attempt||![502,503,504].includes(res.status))break
+   await res.body?.cancel()
+  }catch(e){if(attempt)throw e}finally{clearTimeout(timer)}
+  await new Promise(resolve=>setTimeout(resolve,250))
+ }
+ if(res.status!==200||!res.body||res.headers.get('content-length')==='0'||/html|json|xml/i.test(res.headers.get('content-type')||'')&&!res.headers.get('content-disposition')){
   await res.body?.cancel()
   throw Error('drive')
  }
@@ -39,7 +47,7 @@ async function drive(p,env,send){
 }
 export async function download(env,send,user,id,builtin){
  const db=env.DB
- const p=await db.prepare(`SELECT p.drive_url,p.name,p.format,o.id FROM orders o JOIN products p ON p.id=o.product_id
+ const p=await db.prepare(`SELECT p.drive_url,p.name,p.format,o.id,p.revision FROM orders o JOIN products p ON p.id=o.product_id
  WHERE o.user_id=? AND p.id=? AND o.status='approved' AND p.status IN ('published','archived')`).bind(user.id,id).first()
  if(!p)return fail('Akses unduhan tidak tersedia.',403)
  const log=await db.prepare(`INSERT INTO downloads(user_id,product_id,created_at,result)
@@ -49,12 +57,14 @@ export async function download(env,send,user,id,builtin){
  const mark=state=>db.prepare('UPDATE downloads SET result=? WHERE id=?').bind(state,log.id).run()
  try{
   const response=builtin(p.drive_url)||await drive(p,env,send)
-  if(!await db.prepare("SELECT id FROM orders WHERE id=? AND user_id=? AND status='approved'").bind(p.id,user.id).first()){
+  const allowed=await db.prepare(`UPDATE downloads SET result='served' WHERE id=? AND EXISTS (
+   SELECT 1 FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id=? AND o.user_id=? AND o.status='approved'
+   AND p.status IN ('published','archived') AND p.revision=?) RETURNING id`).bind(log.id,p.id,user.id,p.revision).first()
+  if(!allowed){
    await response.body?.cancel()
    await mark('revoked')
    return fail('Akses dicabut.',403)
   }
-  await mark('served')
   return response
  }catch{
   await mark('error')

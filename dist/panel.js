@@ -168,7 +168,7 @@ function library(){
     ${b.kind==='topup'?'<div class="receipt-item"><strong>Isi ulang '+b.units.toLocaleString('id-ID')+' kredit</strong></div>':rows}
     <div class="receipt-end"><div>Total <b>${total}</b>${b.gross>b.base?'<small>Termasuk biaya '+money(b.gross-b.base)+'</small>':''}</div>
     ${['approved','revoked','refunded','paid'].includes(b.state)?Ops.invoice(b.reference):''}
-    ${b.state==='pending'&&b.pay_url?`<a class="btn primary" rel="noreferrer" href="${esc(b.pay_url)}">Lanjut bayar ${ico('ArrowUpRight')}</a>`:b.state==='creating'?'<a class="btn" href="#credit">Cek tagihan</a>':''}</div>
+    ${b.hold?'<small>Konfirmasi pembayaran sedang diperiksa. Jangan bayar lagi.</small>':b.state==='pending'&&b.pay_url?`<a class="btn primary" rel="noreferrer" href="${esc(b.pay_url)}">Lanjut bayar ${ico('ArrowUpRight')}</a>`:b.state==='creating'?'<a class="btn" href="#credit">Cek tagihan</a>':''}</div>
    </section>`
  }
  let limit=12

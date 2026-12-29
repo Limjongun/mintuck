@@ -36,7 +36,7 @@ async function syncUser(){
  if(!serverAuth)return
  const check=++sessionCheck
  try{
-  const res=await fetch('/api/auth/session',{cache:'no-store'})
+  const res=await readStore('/api/auth/session')
   if(!res.ok)return
   const {user}=await res.json()
   if(check===sessionCheck)setUser(user)
@@ -239,5 +239,9 @@ window.addEventListener('pageshow',e=>{if(e.persisted){routeAuth();syncUser()}})
 routeAuth()
 
 const sessionReady=syncUser()
-if(serverAuth&&!location.pathname.endsWith('/qa.html'))syncCatalog().catch(()=>notify('Tidak dapat memuat pembaruan katalog.'))
+if(serverAuth&&!location.pathname.endsWith('/qa.html')){
+ const update=()=>refreshCatalog().catch(()=>notify('Tidak dapat memuat pembaruan katalog.'))
+ update()
+ window.addEventListener('online',()=>{syncUser();if(!catalogReady)update()})
+}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncUser()})

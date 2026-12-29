@@ -121,6 +121,11 @@
  try{
   save=()=>{}
   state={saved:[],orders:[],recent:[],bag:[],left:0,expires:0}
+  {
+   const input=({bag:['real-1',null,'real-1'],orders:[null],saved:42,recent:{}})
+   const clean=loadState(input)
+   verify(clean.bag.length===1&&clean.bag[0]==='real-1'&&!clean.orders.length&&!clean.recent.length&&!clean.saved.length,'Damaged local storage')
+  }
   act('add:D40-01');act('add:D40-01');act('add:D55-02')
   verify(state.bag.length===2,'Unique bag entries')
   act('checkout:D40-01');act('pay')

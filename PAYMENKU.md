@@ -92,9 +92,22 @@ Rujukan resmi Paymenku meliputi [alur transaksi](https://docs.paymenku.com/docs/
 
 ## Laporan dan rekonsiliasi
 
-Invoice final tersimpan di `receipts` saat transaksi live lunas, termasuk pembayaran dengan kredit. Worker menyimpan `amount_received` dan `total_fee` Paymenku hanya jika nilainya rupiah bulat nonnegatif dan jumlahnya sama dengan nominal bruto. Jika ada data yang kurang, gunakan Sinkronkan biaya di Ringkasan. Setiap proses mengecek hingga lima transaksi melalui check-status dan mencocokkan referensi, ID, mode, nominal, kanal dan status. Rekonsiliasi ini hanya melengkapi biaya. Hak akses dan kredit tetap memerlukan alur pembayaran terverifikasi.
+Invoice final tersimpan di `receipts` saat transaksi live lunas, termasuk pembayaran dengan kredit. Worker menyimpan `amount_received` dan `total_fee` Paymenku hanya jika nilainya rupiah bulat nonnegatif dan jumlahnya sama dengan nominal bruto. Jika ada data yang kurang, gunakan Sinkronkan transaksi di Ringkasan. Setiap proses mengecek hingga lima transaksi melalui check-status dan mencocokkan referensi, ID, mode, nominal, kanal dan status. Pemeriksaan biaya tidak mengubah hak akses atau saldo kredit.
 
 - `GET /api/admin/report?days=30` menerima 1, 7, 30, 90 atau 365 hari WIB. Penjualan bruto dicatat ketika lunas. Refund terpisah mengikuti tanggal pembalikan.
-- `POST /api/admin/sync` memeriksa biaya transaksi lama. Jika nominal tetap tidak cocok, periksa dashboard merchant.
+- `POST /api/admin/sync` memeriksa biaya dan status tagihan yang tertahan. Jika nominal tetap tidak cocok, periksa dashboard merchant.
 - `GET /api/invoice/{reference}` menyajikan invoice bagi pemilik atau admin. Gunakan Cetak / Simpan PDF.
 - `GET /api/notifications` menyajikan hingga 100 peristiwa terbaru milik pengguna. Status dibaca dan pengiriman email terpisah.
+
+## Pemulihan tagihan
+
+Terapkan migrasi sampai [0005](migrations/0005_reliability.sql). Jika ada duplikat top up aktif sebelum migrasi, cocokkan dulu referensi dengan merchant tanpa menghapus data. Indeks unik membatasi satu tagihan untuk kombinasi akun, mode, nominal, dan jumlah kredit yang sama selama status creating atau pending.
+
+1. Buka Admin → Ringkasan → Operasional. Periksa waktu pemeriksaan terakhir dalam WIB. Bila lebih dari 25 menit, periksa trigger dan log Worker. Hasil normal berarti pekerjaan selesai tanpa kendala pada batch itu. Angka nol berarti tidak ada transaksi yang perlu diperiksa pada batch tersebut.
+2. Buka Pembayaran dan cocokkan referensi, kanal, nominal serta ID merchant. Untuk koneksi yang terputus saat pembuatan tagihan, lanjutkan referensi yang sama. Jangan membayar ulang jika dana sudah terpotong. Worker memakai referensi yang sama sebagai [kunci idempotensi](https://docs.paymenku.com/docs/idempotensi) dan menghentikan percobaan pembuatan setelah 23 jam.
+3. Pekerjaan berkala mengambil paling banyak lima tagihan aktif dan lima tagihan dengan biaya belum lengkap per siklus. Urutan mengikuti waktu pemeriksaan terlama. Jika gateway mengembalikan status akhir sebelum webhook masuk, tombol bayar disembunyikan. Cek pengiriman [webhook](https://docs.paymenku.com/docs/webhook) di merchant dan minta pengiriman ulang dengan tanda tangan baru bila perlu. Tombol Sinkronkan transaksi tidak membuat tagihan, mengirim dana, atau memalsukan webhook.
+4. Webhook terverifikasi yang datang sebelum hasil pembuatan tagihan disimpan sementara tanpa data pelanggan. Worker mencocokkan ID transaksi, kanal dan jumlah bruto dengan hasil pembuatan atau pemeriksaan status sebelum memprosesnya. Hanya webhook terverifikasi yang dapat menyelesaikan pembayaran Paymenku. Untuk ketidakcocokan data, periksa di merchant dan jangan mengubah saldo secara manual.
+5. Jika status review, periksa apakah pembayaran terlambat atau produk berubah. Hubungi merchant bila diperlukan. Penyelesaian sengketa dan refund tetap dilakukan melalui merchant. Perubahan produk ditahan selama item masih dipesan dalam tagihan live yang belum selesai.
+
+Catatan operasional terakhir tersimpan dalam tabel maintenance. Waktu mulai dan selesai, jumlah pemeriksaan, perbaikan, dan kendala tidak berisi identitas pelanggan atau kredensial.
+

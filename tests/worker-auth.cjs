@@ -40,6 +40,7 @@ test('Google callback, session and logout on workerd', async()=>{
   for(const stmt of ['0001_google','0002_catalog'].map(f=>readFileSync('migrations/'+f+'.sql','utf8')).join('\n').split(';').filter(v=>v.trim()))await db.prepare(stmt).run()
   for(const stmt of readFileSync('migrations/0003_payments.sql','utf8').split(/(?=^(?:CREATE|ALTER) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
   for(const stmt of readFileSync('migrations/0004_operations.sql','utf8').split(/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
+  for(const stmt of readFileSync('migrations/0005_reliability.sql','utf8').split(/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
   const call=(p,c='',method='GET')=>mf.dispatchFetch(origin+'/api/auth/'+p,{redirect:'manual',method,headers:{Cookie:c,Origin:origin}})
   const login=await call('google')
   params=new URL(login.headers.get('location')).searchParams
@@ -181,4 +182,29 @@ test('Drive service account streams only file contents and rejects redirects',as
  assert.equal(denied.status,502)
  assert.equal(denied.headers.get('location'),null)
  assert.doesNotMatch(await denied.text(),/ExampleID12345/)
+})
+
+test('Single download reservation across a transient outage, zero bytes and mid-flight revocation',async()=>{
+ const {download}=await import('../worker/delivery.mjs')
+ const row={id:12,revision:1,drive_url:'https://drive.google.com/file/d/ExampleID12345/view',name:'Kain',format:'ZIP'}
+ let reserved=0,permitted=true,attempt=0,result=''
+ const DB={prepare:sql=>({bind:(...params)=>({
+  first:async()=>{
+   if(sql.startsWith('INSERT INTO downloads'))return {id:++reserved}
+   if(sql.includes("SET result='served'"))return permitted&&params.at(-1)===row.revision?{id:1}:null
+   return {...row}
+  },
+  run:async()=>{result=params[0]}
+ })})}
+ const get=send=>download({DB},send,{id:1},10,()=>null)
+ const response=await get(async()=>++attempt===1?new Response('offline',{status:503}):new Response('valid'))
+ assert.equal(await response.text(),'valid')
+ assert.equal(reserved,1)
+ assert.equal(attempt,2)
+ assert.equal((await get(async()=>new Response(null))).status,502)
+ assert.equal(result,'error')
+ assert.equal((await get(async()=>{row.revision++;return new Response('old')})).status,403)
+ assert.equal(result,'revoked')
+ assert.equal((await get(async()=>{permitted=false;return new Response('revoked')})).status,403)
+ assert.equal(result,'revoked')
 })
