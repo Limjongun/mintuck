@@ -39,7 +39,7 @@ Di Admin → Produk → Impor CSV, unduh template. Pakai ID subkategori dan posi
 
 ### Ringkasan, invoice dan notifikasi
 
-Terapkan semua migrasi sampai [0005](migrations/0005_reliability.sql) sebelum deploy. Migrasi membuat invoice transaksi lama tanpa mengirim email. Dashboard admin menampilkan data live dengan batas hari WIB. Penjualan produk mencakup belanja kredit. Penerimaan bersih menghitung pembayaran langsung dan isi ulang sekali saja, dikurangi biaya penyedia dan pembalikan penerimaan awal saat refund. Nilai ini belum memperhitungkan biaya operasional atau pajak. Kredit beredar hanya menjumlah saldo positif. Saldo negatif disajikan terpisah.
+Terapkan semua migrasi sampai [0006](migrations/0006_alerts.sql) sebelum deploy. Migrasi membuat invoice transaksi lama tanpa mengirim email. Dashboard admin menampilkan data live dengan batas hari WIB. Penjualan produk mencakup belanja kredit. Penerimaan bersih menghitung pembayaran langsung dan isi ulang sekali saja, dikurangi biaya penyedia dan pembalikan penerimaan awal saat refund. Nilai ini belum memperhitungkan biaya operasional atau pajak. Kredit beredar hanya menjumlah saldo positif. Saldo negatif disajikan terpisah.
 
 Pembeli dapat melihat [notifikasi](https://minttuck.ekoalem55.workers.dev/dashboard/#notifications) dan mencetak invoice melalui Riwayat pesanan. Email opsional berisi tautan terautentikasi ke invoice dan koleksi. Tambahkan secret Worker `RESEND_API_KEY` serta variabel `RESEND_FROM` berisi alamat pengirim dari domain terverifikasi. Gunakan Settings → Variables and Secrets pada Worker. Jangan simpan kunci di repositori. Setelah konfigurasi, uji satu transaksi dan periksa status pengiriman di Ringkasan serta kotak masuk. Status terkirim menunjukkan penerimaan oleh API Resend.
 
@@ -96,13 +96,15 @@ bash tests/stage.sh clean
 
 Pengujian menjalankan contoh per alat, memeriksa formulir dan keluaran dasar, serta membuka kembali PDF dan ZIP yang dihasilkan pada alat baru. Pemeriksaan ini tidak mencakup seluruh interaksi manual, variasi format, perangkat dan konsistensi keluaran cetak.
 
-### Menguji login di runtime Workers
+### Menguji login, transaksi dan ketahanan Worker
 
 Tes tambahan ini menjalankan Worker dengan tanggal kompatibilitas dari wrangler.jsonc, D1 lokal sementara, dan respons Google simulasi. Tidak perlu kredensial Google atau akses Cloudflare. Gunakan Node.js 24 setelah menjalankan npm ci.
 
 ```sh
 npm install --no-save --package-lock=false miniflare@5.20261217.1 esbuild@0.28.2
-node --test tests/worker-auth.cjs tests/billing.cjs
+node --test tests/auth.mjs tests/worker-auth.cjs tests/billing.cjs tests/resilience.cjs
+node tests/load.cjs
+python3 -B -m unittest discover -s tests -p "test_backup.py" -v
 ```
 
 ## Cloudflare Workers
@@ -133,3 +135,73 @@ Pembaruan GitHub dan deployment Workers berjalan terpisah. Tes autentikasi, prod
 - Alat analisis memberikan indikasi awal. Tinjau kecocokan identitas, slip, nominal, jadwal dan sitasi secara manual. Pemeriksaan PDF teks tidak melakukan OCR. Rasterisasi dapat menghilangkan lapisan teks dan tanda tangan.
 - Gunakan data contoh dahulu. Koleksi, riwayat dan catatan kas dapat tersimpan di browser lokal. Hasil yang tidak disimpan bisa hilang saat alat ditutup.
 - Batas umum input 120 MB. Alat tertentu membatasi jumlah halaman, dimensi, klip atau ukuran arsip lebih rendah. Gunakan browser modern dan format media yang dapat dimainkan perangkat.
+
+## Operasional dan pemulihan
+
+### Pemantauan
+
+Worker memeriksa transaksi, kredit, hak akses, kegagalan unduhan, kategori dan kondisi konfigurasi setiap 10 menit. Audit email hanya aktif bila `RESEND_API_KEY` dan `RESEND_FROM` tersedia. Tiga kegagalan unduh dalam 15 menit memicu insiden. Panel [admin](https://minttuck.ekoalem55.workers.dev/admin/) memeriksa peringatan setiap menit saat terlihat. Riwayat di D1 mencatat waktu pembukaan dan pemulihan untuk setiap jenis gangguan.
+
+[Status publik](https://minttuck.ekoalem55.workers.dev/api/health) mengembalikan HTTP 200 dengan `{"status":"ok"}` jika pemeriksaan lolos. HTTP 503 dapat berarti D1 tidak dapat dibaca, ada insiden aktif, konfigurasi tidak lengkap, atau cron gagal maupun belum selesai dalam 25 menit terakhir. Periksa dahulu panel admin, riwayat eksekusi cron, log Worker dan D1. Jika ada selisih, cocokkan referensi dengan merchant sebelum mencoba pemulihan pembayaran. Jangan menambah saldo secara manual berdasarkan tangkapan layar.
+
+Pemantauan eksternal berjalan terpisah dari Worker. Setiap jam, monitor meminta status, halaman utama dan katalog publik tanpa cache. Hanya pemeriksaan yang gagal yang diulang setelah 30 detik. Monitor menghindari peringatan identik selama enam jam bila riwayat tersedia dan mengirim satu kabar pulih setelah peringatan. Saat memindahkan proyek, atur kembali monitor tersebut. Deploy Worker saja tidak membuatnya.
+
+### Batas permintaan
+
+| Lingkup | Jenis permintaan | Batas per 60 detik |
+| --- | --- | ---: |
+| IP | Mulai login Google | 20 |
+| IP | Status publik | 30 |
+| IP | Gambar sampul | 900 |
+| IP | API umum | 360 |
+| IP | Webhook tidak valid | 60 |
+| Akun | Sinkronisasi admin | 4 |
+| Akun | Checkout dan melanjutkan tagihan, digabung | 10 |
+| Akun | Unduh | 30 |
+| Akun | Perubahan lain dan daftar kanal pembayaran | 60 |
+
+Batas Worker berlaku per lokasi Cloudflare. Saat kuota habis, tunggu sesuai `Retry-After` pada HTTP 429. Sebelum mengulang pembayaran, cek riwayat dan gunakan kunci permintaan semula. Pengiriman webhook bertanda tangan valid tetap diproses ketika kuota webhook tidak valid habis. D1 juga membatasi unduhan yang dimulai atau disajikan hingga 10 per akun per produk dalam satu jam berjalan.
+
+### Uji beban lokal
+
+Jalankan perintah di bagian [pengujian Worker](#menguji-login-transaksi-dan-ketahanan-worker) dari direktori proyek. Skrip [load.cjs](tests/load.cjs) memakai Miniflare, D1 sementara, 100 akun sintetis dan 100 produk. Permintaan keluar diblokir. Setiap pembeli mengirim dua checkout berkunci sama. Tes mensyaratkan tepat 100 pemotongan, 100 bukti transaksi kredit, 100 akses, 100 unduhan dan saldo akhir 50 kredit untuk masing-masing pembeli.
+
+Contoh hasil lokal pada 30 Desember 2026. Seluruh 3.800 respons berstatus 200. Waktu ini dipengaruhi mesin pengujian dan belum mengukur kapasitas produksi, jaringan atau penyedia pembayaran.
+
+| Skenario | Permintaan | Serentak | p95 (ms) |
+| --- | ---: | ---: | ---: |
+| Baca campuran | 1.000 | 10 | 78 |
+| Baca campuran | 1.000 | 40 | 241 |
+| Baca campuran | 1.000 | 100 | 466 |
+| Favorit | 500 | 40 | 173 |
+| Checkout termasuk pengulangan | 200 | 40 | 270 |
+| Unduhan | 100 | 25 | 110 |
+
+### Mencadangkan D1 dan menguji pemulihan
+
+Gunakan Python 3, Wrangler dan akun Cloudflare yang memiliki akses ke kedua database. [Skrip cadangan](scripts/backup.py) hanya membaca `minttuck-auth` saat membuat snapshot. Perintah `snapshot` menulis arsip terkompresi ke D1 privat `minttuck-backups`, lalu membacanya kembali dan melakukan simulasi. Perintah `list` dan `drill` hanya membaca arsip dari Cloudflare. Waktu daftar snapshot dalam UTC.
+
+```sh
+python3 scripts/backup.py snapshot
+python3 scripts/backup.py list
+```
+
+Pilih SHA-256 lengkap dari daftar. Gunakan direktori sementara baru untuk setiap simulasi. Jalankan blok berikut di shell terpisah agar berkas sensitif dibersihkan saat selesai.
+
+```sh
+(
+  set -eu
+  umask 077
+  printf 'SHA-256 snapshot yang akan diuji > '
+  read -r SHA
+  scratch=$(mktemp -d)
+  trap 'rm -rf -- "$scratch"' EXIT
+  python3 scripts/backup.py drill --sha "$SHA" --output "$scratch/restore.sql"
+  npx wrangler d1 execute minttuck-auth --local --persist-to "$scratch/d1" --file="$scratch/restore.sql"
+  npx wrangler d1 execute minttuck-auth --local --persist-to "$scratch/d1" --command="PRAGMA foreign_key_check; PRAGMA quick_check;"
+)
+```
+
+- Pastikan checksum, struktur, isi tabel, relasi, bukti transaksi dan kredit lolos. Hasil `foreign_key_check` harus kosong dan `quick_check` harus `ok`. Skrip mendefinisikan seluruh tabel sebelum mengisi data dan memasang pemicu setelahnya agar impor tidak memproses pembayaran dua kali.
+- Simulasi memakai D1 lokal. Jangan ganti `--local` dengan `--remote`. Untuk insiden nyata, pertahankan salinan produksi saat ini, pulihkan ke target baru yang terisolasi, matikan pengiriman email di target, cocokkan transaksi setelah waktu snapshot dengan merchant, cabut sesi lama dan tinjau saldo serta hak akses sebelum mengalihkan trafik. Simpan target lama untuk pembatalan perpindahan.
+- Snapshot dibuat sesuai kebutuhan. Kedua D1 berada di satu akun Cloudflare. Belum ada penyalinan terjadwal ke penyimpanan independen. Arsip memuat data sensitif termasuk riwayat transaksi dan tautan berkas. Kompresi tidak mengenkripsi arsip. Batasi akses ke D1 cadangan, jangan hubungkan ke Worker publik, dan jangan unggah ekspor ke Git. Cadangkan berkas Drive dan rahasia Worker secara terpisah.

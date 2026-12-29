@@ -1,3 +1,5 @@
+import {audit,health,alerts} from './health.mjs'
+import {networkLimit,userLimit} from './limits.mjs'
 import {checkInvoices} from './recovery.mjs'
 import {operations,deliver} from './operations.mjs'
 import {billing,billingMode} from './billing.mjs'
@@ -109,8 +111,9 @@ export function makeWorker(keys=googleKeys,send=fetch){
      WHERE maintenance.started_at<excluded.started_at-120 RETURNING started_at`).bind(started).first()
     if(!lock)return
     const [checks,mail]=await Promise.allSettled([checkInvoices(env,send),deliver(env,send)])
-    const failed=checks.status==='rejected'||mail.status==='rejected'
+    let failed=checks.status==='rejected'||mail.status==='rejected'
     const {checked=0,count=0,issues=0}=checks.value||{}
+    try{await audit(env,failed)}catch{failed=true}
     await env.DB.prepare(`UPDATE maintenance SET finished_at=unixepoch(),result=?,checked=?,repaired=?,issues=?
      WHERE task='cron' AND started_at=?`).bind(failed?'failed':issues?'warning':'ok',checked,count,issues,started).run()
     if(failed)throw Error('Periodic maintenance failed')
@@ -132,11 +135,17 @@ export function makeWorker(keys=googleKeys,send=fetch){
     if(path.startsWith('/api/auth/')&&req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
     try{
       if(path==='/api/paymenku/webhook')return await finish(billing(req,env,null,send))
+      const blocked=await networkLimit(req,path,env)
+      if(blocked)return blocked
+      if(path==='/api/health'&&req.method==='GET')return health(env)
       const token = readCookie(req,SESSION)
       if(!path.startsWith('/api/auth/')||path==='/api/auth/session'){
         if(path==='/api/catalog'||path.startsWith('/api/cover/'))return storeApi(req,url,env.DB,null)
         const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
           .bind(await hash(token),now()).first() : null
+        const restricted=await userLimit(req,path,env,user)
+        if(restricted)return restricted
+        if(path==='/api/admin/alerts'&&req.method==='GET')return await alerts(env,user)
         if(path==='/api/billing'||path.startsWith('/api/billing/'))return await finish(billing(req,env,user,send))
         if(/^\/api\/(?:notifications|profile|favorites|tickets|downloads|invoice\/[^/]+|admin\/(?:report|sync|customers|downloads|tickets))$/.test(path))return await operations(req,env,user,send)
         const automatic=billingMode(env)==='live'||(billingMode(env)==='sandbox'&&user?.role==='admin')

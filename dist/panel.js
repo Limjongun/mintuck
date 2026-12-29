@@ -64,6 +64,7 @@ function draw(){
  }
  const add=admin&&(terms[tab]||tab==='overview')
  panel.innerHTML=`<div class="heading"><div><div class="eyebrow">${admin?'MintTuck / Admin':'MintTuck / Akun'}</div><h1>${labels[tab]}</h1></div>${add?`<button class="btn primary" data-add>${ico('Plus')}Tambah ${terms[tab]||'produk'}</button>`:`<button id="reload">${ico('RefreshCw')}Perbarui</button>`}</div>`
+ if(admin)Ops.watch()
  if(tab==='credit'||tab==='payments'){
   panel.insertAdjacentHTML('beforeend','<div id="billing"></div>')
   return Billing.dashboard($('#billing'),admin)

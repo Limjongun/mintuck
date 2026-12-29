@@ -1,3 +1,4 @@
+import {invalidWebhook} from './limits.mjs'
 import {applyEvent,paymentLink,savePending,recoverOne} from './recovery.mjs'
 const api='https://paymenku.com/api/v1'
 const packages=[
@@ -82,7 +83,7 @@ async function webhook(req,env,mode){
  if(mode==='off')return error('Gateway nonaktif.',503)
  if(Number(req.headers.get('Content-Length'))>65536)return error('Payload',413)
  const raw=await req.arrayBuffer()
- if(raw.byteLength>65536||!await verify(req,env.PAYMENKU_WEBHOOK_SECRET,raw))return error('Signature',401)
+ if(raw.byteLength>65536||!await verify(req,env.PAYMENKU_WEBHOOK_SECRET,raw))return (await invalidWebhook(req,env))||error('Signature',401)
  const b=JSON.parse(new TextDecoder().decode(raw))
  if(b?.event!=='payment.status_updated'||b.is_sandbox!==(mode==='sandbox')||typeof b.reference_id!=='string'||!b.trx_id)return error('Event',400)
  const row=await env.DB.prepare("SELECT * FROM invoices WHERE reference=? AND mode=? AND method='paymenku'").bind(b.reference_id,mode).first()

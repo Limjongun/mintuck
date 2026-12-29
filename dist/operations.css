@@ -68,3 +68,7 @@ nav{max-height:94vh;overflow:auto}
 
 nav a[href="#notifications"]{position:relative}
 .unread{position:absolute;right:5px;top:3px;min-width:18px;padding:3px;border-radius:20px;background:#d5ff43;color:#191626;text-align:center;font-size:11px;line-height:1.15}
+.mt-alerts:empty{display:none}
+.mt-alerts details,.mt-incident{padding:16px 20px;border-radius:16px;background:white;margin-bottom:14px;overflow-wrap:anywhere}
+.mt-incident{background:#fff3df;color:#733900;border:1px solid #f1c78b}
+.mt-incident p{margin:.35em 0}

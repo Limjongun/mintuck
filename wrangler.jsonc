@@ -10,16 +10,95 @@
       "/api/*"
     ]
   },
-  "triggers": {"crons":["*/10 * * * *"]},
+  "triggers": {
+    "crons": [
+      "*/10 * * * *"
+    ]
+  },
   "vars": {
     "APP_ORIGIN": "https://minttuck.ekoalem55.workers.dev",
-    "GOOGLE_CLIENT_ID": "580953872872-mm374n8ffapp5hg3l8lr0upi96tcapsg.apps.googleusercontent.com"
+    "GOOGLE_CLIENT_ID": "580953872872-mm374n8ffapp5hg3l8lr0upi96tcapsg.apps.googleusercontent.com",
+    "ENFORCE_LIMITS": "1"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "minttuck-auth",
       "database_id": "56dfd8a4-0ae3-4213-8b31-eb18ad15e00f"
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "LOGIN_LIMIT",
+      "namespace_id": "7612400",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "STATUS_LIMIT",
+      "namespace_id": "7612401",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "IMAGE_LIMIT",
+      "namespace_id": "7612402",
+      "simple": {
+        "limit": 900,
+        "period": 60
+      }
+    },
+    {
+      "name": "API_LIMIT",
+      "namespace_id": "7612403",
+      "simple": {
+        "limit": 360,
+        "period": 60
+      }
+    },
+    {
+      "name": "SYNC_LIMIT",
+      "namespace_id": "7612404",
+      "simple": {
+        "limit": 4,
+        "period": 60
+      }
+    },
+    {
+      "name": "PAYMENT_LIMIT",
+      "namespace_id": "7612405",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    },
+    {
+      "name": "FILE_LIMIT",
+      "namespace_id": "7612406",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "WRITE_LIMIT",
+      "namespace_id": "7612407",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "INVALID_LIMIT",
+      "namespace_id": "7612408",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
     }
   ]
 }

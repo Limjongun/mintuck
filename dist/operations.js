@@ -44,6 +44,31 @@ const Ops=(()=>{
    (job?'<small>'+time(job.started_at)+' · '+n(job.checked)+' diperiksa · '+n(job.repaired)+' dipulihkan · '+n(job.issues)+' kendala</small>':'')+
    (r.pending?'<a href="#payments" class="paper-link">Periksa transaksi →</a>':'')
  }
+ let alertTimer
+ function watch(){
+  clearTimeout(alertTimer)
+  const box=document.createElement('div')
+  box.setAttribute('aria-live','polite')
+  box.className='mt-alerts'
+  panel.append(box)
+  const poll=async()=>{
+   if(!box.isConnected)return
+   try{
+    if(document.hidden)return
+    const {items}=await api('admin/alerts')
+    if(!box.isConnected)return
+    const active=items.filter(x=>!x.resolved_at)
+    const history=items.filter(x=>x.resolved_at)
+    const content=active.map(x=>'<div class="mt-incident" role="alert"><b>Perlu perhatian</b><p>'+esc(x.message)+'</p>'+(x.opened_at?'<small>Sejak '+time(x.opened_at)+'</small>':'')+'</div>').join('')+
+     (tab==='overview'&&history.length?'<details><summary>Gangguan yang sudah pulih</summary>'+history.map(x=>'<p>'+esc(x.message)+'</p><small>'+time(x.opened_at)+' → '+time(x.resolved_at)+'</small>').join('')+'</details>':'')
+    if(box.dataset.last!==content){box.innerHTML=content;box.dataset.last=content}
+   }catch{
+    box.innerHTML='<div class="mt-incident">Status layanan belum dapat diperiksa. Mencoba kembali dalam satu menit.</div>'
+    delete box.dataset.last
+   }finally{if(box.isConnected)alertTimer=setTimeout(poll,60000)}
+  }
+  poll()
+ }
  let period=30
  async function overview(el){
   const r=await api('admin/report?days='+period)
@@ -150,5 +175,5 @@ const Ops=(()=>{
   views[key](el).catch(e=>{el.textContent=e.message})
   return true
  }
- return {view,invoice,count}
+ return {view,invoice,count,watch}
 })()

@@ -101,7 +101,7 @@ Invoice final tersimpan di `receipts` saat transaksi live lunas, termasuk pembay
 
 ## Pemulihan tagihan
 
-Terapkan migrasi sampai [0005](migrations/0005_reliability.sql). Jika ada duplikat top up aktif sebelum migrasi, cocokkan dulu referensi dengan merchant tanpa menghapus data. Indeks unik membatasi satu tagihan untuk kombinasi akun, mode, nominal, dan jumlah kredit yang sama selama status creating atau pending.
+Terapkan migrasi sampai [0006](migrations/0006_alerts.sql). Jika ada duplikat top up aktif sebelum migrasi, cocokkan dulu referensi dengan merchant tanpa menghapus data. Indeks unik membatasi satu tagihan untuk kombinasi akun, mode, nominal, dan jumlah kredit yang sama selama status creating atau pending.
 
 1. Buka Admin → Ringkasan → Operasional. Periksa waktu pemeriksaan terakhir dalam WIB. Bila lebih dari 25 menit, periksa trigger dan log Worker. Hasil normal berarti pekerjaan selesai tanpa kendala pada batch itu. Angka nol berarti tidak ada transaksi yang perlu diperiksa pada batch tersebut.
 2. Buka Pembayaran dan cocokkan referensi, kanal, nominal serta ID merchant. Untuk koneksi yang terputus saat pembuatan tagihan, lanjutkan referensi yang sama. Jangan membayar ulang jika dana sudah terpotong. Worker memakai referensi yang sama sebagai [kunci idempotensi](https://docs.paymenku.com/docs/idempotensi) dan menghentikan percobaan pembuatan setelah 23 jam.

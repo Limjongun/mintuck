@@ -36,7 +36,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker]}))
  t.after(()=>mf.dispose())
  const db=await mf.getD1Database('DB')
- for(const file of ['0001_google','0002_catalog','0003_payments','0004_operations','0005_reliability']){
+ for(const file of ['0001_google','0002_catalog','0003_payments','0004_operations','0005_reliability','0006_alerts']){
   const parts=readFileSync('migrations/'+file+'.sql','utf8').split(file>='0003'?/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m:';')
   for(const stmt of parts.filter(v=>v.trim()))await db.prepare(stmt).run()
  }
