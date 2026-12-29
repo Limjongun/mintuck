@@ -18,7 +18,7 @@ const catalog=combine([
 ['budget','Bagi tagihan','Data','Calculator',0,null,'Hitung patungan','Bagi total tagihan secara merata, termasuk biaya layanan.','split bill uang tagihan makan']
 ].map(([id,name,cat,ic,price,img,sub,desc,tags])=>({id,name,cat,ic,price,img,sub,desc,tags})))
 const pack={id:'pack',name:'Paket Hemat',price:5000,img:null,ic:'Package',sub:'10 ekspor · 30 hari',desc:'Dapatkan 10 kali ekspor untuk Cek motif dan Bandingkan harga selama 30 hari. Tanpa perpanjangan otomatis. Ekspor jersey dibeli terpisah.'}
-const get=id=>id==='pack'?pack:catalog.find(p=>p.id===id)
+const get=id=>id==='pack'?pack:catalog.find(p=>p.id===id)||digitalProducts.find(p=>p.id===id)
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
 let googleUser=null
 function localKey(key){return googleUser?key+'-'+googleUser.id:key}
@@ -42,7 +42,72 @@ function show(title,content,back='',close='close'){
 }
 modal.addEventListener('close',()=>{pending=null;cleanup();cleanup=()=>{};modal.replaceChildren();render()})
 modal.onclick=e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
-const categories=['Semua','Gratis',...new Set(catalog.map(p=>p.cat))]
+const toolCategories=['Semua','Gratis',...shelves,'Game']
+const productCategories=['Semua',...digitalGroups.map(([name])=>name)]
+let digital=false, browsing=false
+const segmentSlug=()=>digital?'produk-digital':'tools'
+const sections=()=>digital?productCategories:toolCategories
+const inventory=()=>digital?digitalProducts:catalog
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-')
+function catalogLink(c){
+ return '#'+segmentSlug()+(c==='Semua'?'':'/'+slug(c))
+}
+const secondNav=$('nav.segments').cloneNode(true)
+secondNav.setAttribute('aria-label','Pilih katalog')
+$('#catalogSegments').append(secondNav)
+function routeCatalog(){
+ const [route,sub]=location.hash.slice(1).split('/')
+ if(!['','home','catalog','tools','produk-digital'].includes(route)&&$('#grid').children.length)return
+ if(modal.open)modal.close()
+ browsing=route==='tools'||route==='produk-digital'
+ digital=route==='produk-digital'
+ category=sections().find(c=>slug(c)===sub)||'Semua'
+ shown=12
+ $('#shop').classList.toggle('browse',browsing)
+ $('#shop').classList.toggle('digital',digital)
+ $('aside a[title="Katalog"]').href='#'+segmentSlug()
+ document.querySelectorAll('[data-segment]').forEach(a=>{
+  if(a.dataset.segment===segmentSlug())a.setAttribute('aria-current','page')
+  else a.removeAttribute('aria-current')
+ })
+ $('.search span').textContent=digital?'Cari produk...':'Cari tools...'
+ $('.search').setAttribute('aria-label',digital?'Cari produk digital':'Cari tools')
+ $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
+ $('#catalogIntro').textContent=!browsing?'':digital?'54 jenis produk dalam 10 kategori. Lihat contoh dan simpan pilihanmu.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('#bundle').hidden=digital
+ render()
+ updateRail()
+}
+function updateRail(){
+ const down=browsing||$('#catalog').getBoundingClientRect().top<innerHeight/2
+ document.querySelectorAll('aside a').forEach((a,i)=>a.classList.toggle('active',+down===i))
+}
+function changeCategory(c){
+ const href=catalogLink(c)
+ if(modal.open)modal.close()
+ if(location.hash!==href)history.pushState(null,'',href)
+ routeCatalog()
+ window.scrollTo({top:0,behavior:'instant'})
+ $('#filters .on')?.focus({preventScroll:true})
+}
+function categoryList(){
+ show(digital?'Kategori produk digital':'Kategori tools','<div class="list">'+sections().map(c=>'<div class="item"><button data-action="select:'+c+'"><strong>'+c+'</strong></button>'+icon(category===c?'Check':'ChevronRight')+'</div>').join('')+'</div>')
+}
+function digitalDetail(p){
+ const saved=state.saved.includes(p.id)
+ show(p.name,productCover(p)+'<div class="flex"><strong>'+p.cat+'</strong><span class="note">D'+String(p.number).padStart(2,'0')+'</span></div>'+
+ '<div class="box"><span class="note">Contoh produk</span><h3>'+p.sub+'</h3><p>'+p.format+'</p></div>'+
+ '<p class="note">Ini pratinjau jenis produk. File atau akses belum tersedia.</p>'+
+ button(icon('Bookmark')+(saved?'Hapus dari koleksi':'Simpan ke koleksi'),'save:'+p.id,saved?'alt':'green')+
+ button('Lihat kategori '+p.cat,'group:'+p.number,'alt'))
+}
+function productTile(p){
+ const saved=state.saved.includes(p.id)
+ return '<article class="tile product"><button data-action="open:'+p.id+'">'+productCover(p)+
+ '<span class="product-kind">'+p.cat+'</span><strong>'+p.name+'</strong><small>'+p.format+'</small><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
+ '<button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
+}
+
 function tile(p,art){
  const saved=state.saved.includes(p.id)
  return '<article class="tile"><button data-action="open:'+p.id+'">'+(art?'<img src="'+p.img+'.webp" alt="">':'<span class="square">'+icon(p.ic)+'</span>')+'<strong>'+p.name+'</strong>'+(art?'':'<small>'+p.sub+'</small>')+'<span class="price">'+(entitled(p)?'Pakai lagi':money(p.price))+'</span><span class="go">'+icon('ArrowUpRight')+'</span></button><button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
@@ -50,30 +115,49 @@ function tile(p,art){
 function render(){
  $('#count').hidden=!state.bag.length;$('#count').textContent=state.bag.length
  $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
- $('#filters').innerHTML=categories.map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+c+'</button>').join('')
- const matches=catalog.filter(p=>category==='Semua'||category===p.cat||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
- $('#grid').innerHTML=matches.slice(0,shown).map(p=>tile(p,false)).join('')
+ $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+c+'</button>').join('')
+ const matches=inventory().filter(p=>category==='Semua'||category===p.cat||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
+ $('#grid').innerHTML=matches.slice(0,shown).map(p=>digital?productTile(p):tile(p,false)).join('')
  $('#more').hidden=matches.length<=shown
- $('#tally').textContent=category==='Semua'?'120 alat browser dan 1 game':matches.length+' produk · '+category
+ const total=category==='Semua'&&!digital?'120 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
+ $('#tally').textContent=(category==='Semua'?'Semua':category)+' · '+total
+ if(!$('#more').hidden)$('#more').textContent='Tampilkan '+Math.min(12,matches.length-shown)+' lagi'
 }
 $('#quick').innerHTML=['photo','pdf','csv','timer'].map(get).map(p=>'<button data-action="run:'+p.id+'">'+icon(p.ic)+'<span><strong>'+p.name+'</strong><small>'+p.sub+'</small></span></button>').join('')
-render()
+routeCatalog()
+window.addEventListener('hashchange',()=>{
+ routeCatalog()
+ if(browsing&&/^#(tools|produk-digital)(\/|$)/.test(location.hash))window.scrollTo({top:0,behavior:'instant'})
+})
+document.addEventListener('click',e=>{
+ const link=e.target.closest('a[href]')
+ if(link&&link.hash===location.hash&&['#tools','#produk-digital'].includes(link.hash))window.scrollTo({top:0,behavior:'smooth'})
+})
 function list(products,remove='',empty='Belum ada produk di sini.'){
- return products.length?'<div class="list">'+products.map(p=>'<div class="item"><button data-action="open:'+p.id+'"><span class="square">'+icon(p.ic)+'</span><span><b>'+p.name+'</b><small>'+p.sub+'</small></span></button><strong>'+money(p.price)+'</strong>'+(remove?round('Trash2',remove+':'+p.id,'Hapus '+p.name):'')+'</div>').join('')+'</div>':'<div class="empty">'+empty+'</div>'
+ return products.length?'<div class="list">'+products.map(p=>'<div class="item"><button data-action="open:'+p.id+'"><span class="square">'+icon(p.ic)+'</span><span><b>'+p.name+'</b><small>'+p.sub+'</small></span></button><strong>'+(p.digital?icon('ChevronRight'):money(p.price))+'</strong>'+(remove?round('Trash2',remove+':'+p.id,'Hapus '+p.name):'')+'</div>').join('')+'</div>':'<div class="empty">'+empty+'</div>'
 }
 function detail(p){
+ if(p.digital)return digitalDetail(p)
  const owned=entitled(p),bundle=p.id==='pack',saved=state.saved.includes(p.id)
  show(p.name,'<div class="art">'+(p.img!=null?'<img src="'+p.img+'.webp" alt="">':icon(p.ic))+'</div><div class="flex"><h3>'+p.sub+'</h3>'+round('Bookmark','save:'+p.id,'Simpan ke koleksi',saved?'saved':'')+'</div><p>'+p.desc+'</p><div class="flex"><b class="total">'+(owned?'Aktif':money(p.price))+'</b><span class="note">'+(p.price?'Simulasi · Tanpa tagihan':'Diproses di browser')+'</span></div>'+
  (bundle?(owned?'<div class="box">Tersisa '+state.left+' ekspor sampai '+new Date(state.expires).toLocaleDateString('id-ID')+'</div>'+button('Pilih alat','eligible'):button('Tinjau paket','checkout:pack','green')):button(!p.price?'Pakai sekarang':owned?'Gunakan lagi':usePack(p)?'Buka alat · Paket aktif':'Coba pratinjau','run:'+p.id,'green'))+
  (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
 }
 function search(){
- show('Cari produk','<input id="query" type="search" placeholder="Cari PDF, jersey, Excel..." aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ show(digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(digital?'Cari e-book, CV, Notion...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
  const q=$('#query'),hits=$('#hits')
- q.oninput=()=>{const tokens=q.value.trim().toLowerCase().split(/\s+/)
- const found=[...catalog,pack].filter(p=>tokens.every(t=>[p.name,p.tags,p.cat,p.sub,money(p.price)].join(' ').toLowerCase().includes(t)))
+ q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/&/g,' dan ')
+ const tokens=normalize(q.value.trim()).split(/\s+/)
+ const found=(digital?digitalProducts:[...catalog,pack]).filter(p=>{
+  const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
+  return tokens.every(t=>terms.includes(t))
+ })
  found.sort((a,b)=>Number(b.name.toLowerCase().includes(q.value.toLowerCase()))-Number(a.name.toLowerCase().includes(q.value.toLowerCase())))
- hits.innerHTML=list(found,'','Tidak ada hasil. Coba “foto” atau “PDF”.')}
+ if(digital&&/^d?0*\d+$/i.test(q.value.trim())){
+  const n=Number(q.value.trim().replace(/^d/i,''))
+  found.sort((a,b)=>Number(b.number===n)-Number(a.number===n))
+ }
+ hits.innerHTML=list(found,'',digital?'Tidak ada hasil. Coba “template” atau “planner”.':'Tidak ada hasil. Coba “foto” atau “PDF”.')}
  q.onkeydown=e=>{if(e.key==='Enter')hits.querySelector('button')?.click()};q.oninput();q.focus()
 }
 function bag(){
@@ -107,9 +191,10 @@ function act(action){
  switch(k){
  case 'close':modal.close();break
  case 'prev':case 'next':offset=(offset+(k==='prev'?5:1))%6;render();break
- case 'categories':show('Kategori','<div class="list">'+categories.map(c=>'<div class="item"><button data-action="select:'+c+'"><strong>'+c+'</strong></button>'+icon('ChevronRight')+'</div>').join('')+'</div>');break
+ case 'categories':categoryList();break
+ case 'group':digital=true;changeCategory(digitalProducts[Number(id)-1].cat);break
  case 'more':shown+=12;render();break
- case 'select':case 'catalog':case 'filter':shown=12;category=id||'Semua';render();if(k!=='filter'){modal.close();$('#catalog').scrollIntoView()}break
+ case 'select':case 'catalog':case 'filter':changeCategory(id||'Semua');break
  case 'saved':collection();break
  case 'save':case 'unsave':{
  const was=state.saved.includes(id);state.saved=was?state.saved.filter(i=>i!==id):[id,...state.saved];save();render()
@@ -117,7 +202,7 @@ function act(action){
  notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
  case 'search':search();break
  case 'account':if(googleUser||demoActive())account();else location.hash='login';break
- case 'help':show('Bantuan','<h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
+ case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. File dan akses belum tersedia.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
  case 'recent':show('Terakhir dipakai',list(state.recent.map(get),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
  case 'clear':state.recent=[];save();act('recent');break
  case 'pack':detail(pack);break
@@ -133,5 +218,4 @@ function act(action){
  }}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)act(b.dataset.action)})
 document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'){e.preventDefault();search()}})
-window.addEventListener('scroll',()=>{const down=$('#catalog').getBoundingClientRect().top<innerHeight/2;document.querySelectorAll('aside a').forEach((a,i)=>a.classList.toggle('active',+down===i))},{passive:true})
-
+window.addEventListener('scroll',updateRail,{passive:true})

@@ -67,6 +67,31 @@
  pass.push(id)
  }catch(e){fail.push([p.num,e.message]);log('FAIL',p.num,e.message,e.stack?.split('\n')[1])}
  }
+ modal.close()
+ await wait(()=>!modal.childNodes.length)
+ const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
+ verify(new Set(digitalProducts.map(p=>p.id)).size===54,'Digital product count')
+ digital=true
+ for(const c of sections().slice(1)){
+  changeCategory(c)
+  const expected=digitalProducts.filter(p=>p.cat===c).length
+  verify(expected>0&&document.querySelectorAll('#grid .product').length===expected,'Category '+c)
+ }
+ changeCategory('Semua')
+ while(!$('#more').hidden&&shown<60)act('more')
+ verify(document.querySelectorAll('#grid .product').length===54,'Pagination')
+ for(const p of digitalProducts){
+  detail(p)
+  verify($('#title').textContent===p.name&&$('#modal .product-cover'),'Preview '+p.id)
+  search()
+  const input=$('#query')
+  for(const term of [p.name,p.en,'D'+String(p.number).padStart(2,'0')]){
+   input.value=term
+   input.oninput()
+   verify($('#hits [data-action="open:'+p.id+'"]'),'Search '+term)
+  }
+ }
+ log('DIGITAL',digitalProducts.length,'passed')
  modal.close();log('FINISHED',pass.length,'passed',fail.length,'failed',JSON.stringify(fail))
  }catch(e){log('INITIAL FAILURE',e.stack)}
 })()

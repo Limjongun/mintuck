@@ -1,6 +1,11 @@
 # MintTuck
 
-Etalase web dengan 120 alat browser dan satu permainan memori. Seluruh pemrosesan alat berlangsung di perangkat pengguna. Katalog terbagi dalam 10 kelompok dengan 12 alat per kelompok. Pilih kategori atau ketik nomor tiga digit di pencarian.
+Navigasi utama membagi etalase menjadi dua segmen.
+
+- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
+- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 54 jenis produk dalam 10 kategori. Kartu menampilkan ilustrasi, contoh isi dan format. Katalog ini belum berisi file jualan atau akses langganan.
+
+Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D54. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
 
 ## Menjalankan secara lokal
 
@@ -15,6 +20,7 @@ Buka [halaman lokal](http://localhost:8000/). Modul PDF.js beserta worker membut
 ## Susunan kode
 
 - [shelf.js](dist/shelf.js) memetakan katalog, nomor alat, nama dan alias.
+- [products.js](dist/products.js) memetakan jenis produk, alias pencarian, format dan sampul SVG.
 - [main.js](dist/main.js) mengatur etalase, koleksi, pencarian, keranjang, dan simulasi transaksi.
 - [studio.js](dist/studio.js) berisi 115 definisi alat, formulir, validasi, pratinjau, pencetakan, serta ekspor lokal.
 - [tools.js](dist/tools.js) menyediakan utilitas CSV, XLSX, ZIP dan editor awal untuk 002, 016, 032, 037 dan 090.

@@ -67,7 +67,7 @@ function session(active,persist=false){
 }
 function clearFlow(){flow={};mockPin='';otpExpires=0;cooldown=0;clearInterval(ticker)}
 function go(route,replace=false){
- if(replace){history.replaceState(null,'','#'+route);routeAuth()}
+ if(replace){history.replaceState(null,'','#'+route);if(route==='home')routeCatalog();routeAuth()}
  else if(location.hash==='#'+route)routeAuth()
  else location.hash=route
 }
@@ -120,7 +120,7 @@ function routeAuth(){
  if(!routes.includes(route)){
   const leaving=page!==''
   page='';clearFlow();access.hidden=true;$('#shop').hidden=false;document.body.classList.remove('auth-open')
-  authCard.replaceChildren();document.title='MintTuck — Minimarket Digital';displayAccount()
+  authCard.replaceChildren();document.title=browsing?(digital?'Produk Digital':'Tools')+' — MintTuck':'MintTuck — Minimarket Digital';displayAccount()
   if(leaving&&route!=='catalog')window.scrollTo({top:0,behavior:'instant'})
   return
  }
