@@ -88,10 +88,26 @@
  changeCategory('Semua')
  while(!$('#more').hidden&&shown<digitalProducts.length)act('more')
  verify(document.querySelectorAll('#grid .product').length===100,'Pagination')
+ const slotIds=new Set()
  for(const p of digitalProducts){
-  detail(p)
-  verify($('#title').textContent===p.name&&$('#modal .product-cover'),'Preview '+p.id)
-  if(printSamples[p.number])verify($('#modal a[download]')?.getAttribute('href')==='print/'+printSamples[p.number][0]+'.svg','SVG '+p.id)
+  const path=shelfPath(p)
+  history.replaceState(null,'',path)
+  routeCatalog()
+  verify(shelf===p,'Route '+p.id)
+  const n=shelfSize(p)
+  verify(n>=10&&n<=50,'Slot count '+p.id)
+  while(!$('#more').hidden&&shown<n)act('more')
+  verify(document.querySelectorAll('#grid .slot').length===n,'Cards '+p.id)
+  for(let i=1;i<=n;i++){
+   const id=slotCode(p,i)
+   verify(!slotIds.has(id)&&get(id)?.parent===p&&$('#grid [data-action="open:'+id+'"]'),'Unique slot '+id)
+   slotIds.add(id)
+  }
+  const first=makeSlot(p,1)
+  detail(first)
+  verify($('#title').textContent===first.name&&$('#modal .viewer'),'Preview '+p.id)
+  verify($('#modal [data-action="checkout:'+first.id+'"]')&&$('#modal [data-action="add:'+first.id+'"]'),'Purchase choices '+p.id)
+  if(printSamples[p.number])verify(!$('#sampleLink').hidden&&$('#sampleLink').getAttribute('href')==='print/'+printSamples[p.number][0]+'.svg','SVG '+p.id)
   search()
   const input=$('#query')
   for(const term of [p.name,p.en,'D'+String(p.number).padStart(2,'0')]){
@@ -100,7 +116,18 @@
    verify($('#hits [data-action="open:'+p.id+'"]'),'Search '+term)
   }
  }
- log('DIGITAL',digitalProducts.length,'passed')
+ log('DIGITAL',digitalProducts.length,'passed',slotIds.size,'slots')
+ const originalState=state, originalSave=save
+ try{
+  save=()=>{}
+  state={saved:[],orders:[],recent:[],bag:[],left:0,expires:0}
+  act('add:D40-01');act('add:D40-01');act('add:D55-02')
+  verify(state.bag.length===2,'Unique bag entries')
+  act('checkout:D40-01');act('pay')
+  verify(state.bag.length===1&&state.bag[0]==='D55-02'&&entitled(get('D40-01')),'Direct payment')
+  act('checkout:bag');act('pay');collection()
+  verify(state.bag.length===0&&state.orders.length===2&&$('#modal [data-action="open:D55-02"]'),'Cart payment')
+ }finally{state=originalState;save=originalSave}
  modal.close();log('FINISHED',pass.length,'passed',fail.length,'failed',JSON.stringify(fail))
  }catch(e){log('INITIAL FAILURE',e.stack)}
 })()

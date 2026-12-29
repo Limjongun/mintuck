@@ -1,0 +1,68 @@
+#crumbs,#crumbs a,#sampleLink,.slot-done,.slot-return,.preview-controls,.blank-art,.blank-art svg{display:flex;align-items:center}
+#crumbs{gap:7px;margin:0 0 15px;color:#5c537e;font-size:.92rem;font-weight:bold}
+#crumbs a{gap:3px;min-height:32px}
+#crumbs a:hover,.slot-return:hover{color:var(--purple)}
+#crumbs svg{width:17px}
+.shelf-open .results-bar{margin:22px 0 16px;min-height:40px}
+#sampleLink{background:#ffffffb3;color:#5636be;border-radius:24px;gap:7px;font-size:.91rem;font-weight:bold;padding:10px 16px}
+#sampleLink:hover{background:white}
+#sampleLink svg{width:17px;height:18px}
+.blank-art{background:linear-gradient(145deg,#ffffff3d,transparent 64%,#6454810c),var(--wash);justify-content:center;overflow:hidden;flex-shrink:0}
+.blank-art svg{width:100%;height:auto;filter:drop-shadow(0 7px 5px #26204726);transition:transform .25s}
+.grid .tile.slot{overflow:hidden;border:none;box-shadow:0 1px 2px #34305711}
+.grid .tile.slot>button:first-child{padding:0 0 17px}
+.grid .slot strong{font-size:1.04rem;max-width:none;line-height:1.24;margin:15px 16px 9px}
+.grid .slot .price{margin:auto 50px 0 16px;color:#5d3fc3}
+.slot .go{bottom:12px}
+.slot:hover .blank-art svg{transform:scale(1.04)}
+.slot .smallbtn{top:10px;right:10px;width:35px;height:35px;background:#ffffffd9}
+.demo-label{position:absolute;top:11px;left:11px;border-radius:14px;background:#fffe;padding:4px 10px;color:#454256;font-size:.76rem;font-weight:700}
+dialog.slot-preview{width:min(910px,94vw)}
+.slot-preview .content{display:grid;grid-template-columns:minmax(0,1.13fr) minmax(0,1fr);gap:26px}
+.viewer{position:relative;display:flex;overflow:hidden;border-radius:20px}
+.viewer .blank-art{width:100%;padding:6px 0 42px}
+.preview-controls{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);gap:14px;background:#ffffffce;white-space:nowrap;font-size:.86rem;font-weight:bold;border-radius:28px;padding:3px}
+.preview-controls .round{height:36px;width:36px;background:transparent}
+.preview-controls .round:hover{background:white;transform:none}
+.preview-controls svg{width:18px}
+.slot-info{display:flex;flex-direction:column;gap:11px;min-width:0}
+.slot-info .round{width:38px;height:38px}
+.slot-category{font-weight:bold;color:#6043c2}
+.slot-price{font-size:2.1rem;line-height:1;letter-spacing:-.06em;font-weight:bold}
+.slot-meta{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:.92rem;color:#5a5671;margin:6px 0}
+.slot-meta b{text-align:right;color:var(--ink)}
+.content .slot-warning{font-size:.88rem;line-height:1.42;color:#59546f;margin-bottom:5px}
+.slot-return,.slot-done{justify-content:center;gap:7px;font-weight:bold;font-size:.9rem;padding:7px}
+.slot-return svg{width:17px}
+.slot-done{color:#246948}
+.action svg{flex-shrink:0}
+@media(max-width:730px){
+ #crumbs{font-size:.84rem;margin-bottom:8px;gap:3px}
+ #sampleLink{font-size:.8rem;padding:9px 11px;gap:4px;white-space:nowrap}
+ .shelf-open .results-bar{margin:12px 0}
+ .shelf-open .catalog-top #catalogTitle{overflow-wrap:anywhere}
+ .grid .slot strong{margin:11px 10px 8px;font-size:.94rem;overflow-wrap:anywhere}
+ .grid .slot .price{font-size:.88rem;margin: auto 35px 0 10px}
+ .grid .tile.slot>button:first-child{padding-bottom:12px}
+ .slot .go{bottom:9px;right:9px}
+ .slot .smallbtn{width:31px;height:31px;top:6px;right:6px}
+ .demo-label{font-size:.64rem;top:7px;left:6px;padding:3px 7px}
+ .slot-preview .content{display:flex;gap:10px;padding:14px 16px 16px}
+ .viewer{height:clamp(200px,32dvh,320px);border-radius:15px}
+ .viewer .blank-art{padding:0 0 44px}
+ .viewer .blank-art svg{height:100%}
+ .preview-controls{bottom:8px;gap:10px}
+ .slot-info{gap:8px}
+ .slot-price{font-size:1.72rem}
+ .slot-meta{margin:3px 0;gap:5px}
+ .slot-info .action{min-height:46px;padding:11px}
+ .slot-info .slot-warning{font-size:.84rem}
+ .slot-preview .top{padding:12px 16px}
+ .slot-preview .top h2{overflow-wrap:anywhere}
+ .slot-preview{max-height:94dvh}
+}
+@media(max-width:360px){
+ .results-bar #tally{font-size:.8rem}
+ #sampleLink{padding:8px;font-size:.77rem}
+ .slot .smallbtn{top:3px;right:3px}
+}

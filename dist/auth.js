@@ -120,7 +120,7 @@ function routeAuth(){
  if(!routes.includes(route)){
   const leaving=page!==''
   page='';clearFlow();access.hidden=true;$('#shop').hidden=false;document.body.classList.remove('auth-open')
-  authCard.replaceChildren();document.title=browsing?(digital?'Produk Digital':'Tools')+' — MintTuck':'MintTuck — Minimarket Digital';displayAccount()
+  authCard.replaceChildren();document.title=browsing?(shelf?.name||(digital?'Produk Digital':'Tools'))+' — MintTuck':'MintTuck — Minimarket Digital';displayAccount()
   if(leaving&&route!=='catalog')window.scrollTo({top:0,behavior:'instant'})
   return
  }

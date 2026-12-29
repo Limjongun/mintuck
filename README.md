@@ -3,9 +3,17 @@
 Navigasi utama membagi etalase menjadi dua segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
-- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh dari kartu kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Entri lain masih berupa pratinjau.
+- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Entri lain masih berupa pratinjau.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
+
+## Kartu produk digital
+
+Contoh alurnya adalah Produk Digital → Print & Fashion → [Desain kaos](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion/desain-kaos) → Desain kaos 01. Pencarian mendukung kode kartu seperti `D40-01`.
+
+Ada 2.120 kartu kosong. Desain kaos, template jersey, desain banner, dan undangan pernikahan masing-masing memiliki 50 kartu. Setiap jenis lainnya memiliki 20 kartu. Tombol Tampilkan lagi memuat kartu berikutnya. Kode kartu menggabungkan nomor jenis dengan nomor urut, sehingga mengubah urutan kategori tidak mengubah keranjang.
+
+Setiap kartu memiliki pratinjau kosong, format, kode dan harga simulasi Rp3.000. Keranjang, koleksi dan riwayat pesanan memakai penyimpanan lokal. Bayar sekarang hanya memproses kartu yang dipilih. Checkout keranjang memproses seluruh isinya. Keduanya merupakan simulasi tanpa penagihan atau pengiriman file. Hak akses demo alat dan kuota Paket Hemat terpisah dari kartu digital.
 
 ## Menjalankan secara lokal
 
@@ -22,6 +30,7 @@ Buka [halaman lokal](http://localhost:8000/). Modul PDF.js beserta worker membut
 - [shelf.js](dist/shelf.js) memetakan katalog, nomor alat, nama dan alias.
 - [print.js](dist/print.js) mengatur urutan, subkategori, dan tautan ke [contoh SVG](dist/print). ID lama D31, D38 dan D40 tetap dipakai saat berpindah kategori.
 - [products.js](dist/products.js) memetakan jenis produk, alias pencarian, format dan sampul SVG.
+- [slots.js](dist/slots.js) mengatur jumlah kartu per jenis, kode, harga demo, gambar kosong dan tampilan pratinjau besar.
 - [main.js](dist/main.js) mengatur etalase, koleksi, pencarian, keranjang, dan simulasi transaksi.
 - [studio.js](dist/studio.js) berisi 115 definisi alat, formulir, validasi, pratinjau, pencetakan, serta ekspor lokal.
 - [tools.js](dist/tools.js) menyediakan utilitas CSV, XLSX, ZIP dan editor awal untuk 002, 016, 032, 037 dan 090.
