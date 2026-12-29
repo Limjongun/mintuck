@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3000mm" height="1000mm" viewBox="0 0 1500 500">
+ <title>Kopi Pagi • spanduk 3 × 1 m</title>
+ <rect width="1500" height="500" fill="#ffda86"/>
+ <g fill="#382016" font-family="Arial, sans-serif" font-weight="bold">
+  <text x="80" y="108" font-size="34" letter-spacing="7">KEDAI KOPI • SURABAYA</text>
+  <text x="65" y="305" font-size="204" letter-spacing="-14" textLength="855" lengthAdjust="spacingAndGlyphs">Kopi Pagi</text>
+  <rect x="78" y="357" width="820" height="78" rx="39"/>
+  <text x="487" y="410" fill="#ffedc6" font-size="36" text-anchor="middle" letter-spacing="1">BUKA SETIAP HARI   /   07.00 – 21.00</text>
+ </g>
+ <g transform="translate(1200 250) rotate(-12)">
+  <circle r="222" fill="#ed642b"/>
+  <ellipse cx="0" cy="136" rx="170" ry="17" fill="#382016"/>
+  <path d="M98-38Q224-59 149 45L94 70" fill="none" stroke="#fff5db" stroke-width="28"/>
+  <path d="M-126-52Q-118 133-8 133Q101 133 110-52Z" fill="#fff5db"/>
+  <ellipse cx="-8" cy="-52" rx="112" ry="24" fill="#382016" stroke="#fff5db" stroke-width="18"/>
+  <path d="M-38-89C-19-122-67-129-35-163M10-89C42-122-9-133 23-168" fill="none" stroke="#fff5db" stroke-width="12" stroke-linecap="round"/>
+  <path d="M-26 32Q-1 63 28 23" fill="none" stroke="#382016" stroke-width="9" stroke-linecap="round"/>
+ </g>
+</svg>

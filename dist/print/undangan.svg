@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148mm" height="210mm" viewBox="0 0 592 840">
+ <title>Ayu dan Dimas • undangan A5</title>
+ <rect width="592" height="840" fill="#fcf4df"/>
+ <path d="M31 810V286a265 255 0 0 1 530 0v524Z" fill="#233f34" stroke="#b59459" stroke-width="4"/>
+ <g fill="none" stroke="#d6b87c" stroke-width="2">
+  <path d="M296 176C200 111 302 77 296 176C390 106 290 78 296 176ZM296 176Q255 179 236 145Q282 142 296 176Q337 179 356 145Q310 142 296 176Z"/>
+  <path d="M105 526H487M105 641H487M116 752H476"/>
+ </g>
+ <g fill="#fcf4df" text-anchor="middle" font-family="Georgia,serif">
+  <text x="296" y="231" font-size="19" letter-spacing="5">PERNIKAHAN</text>
+  <text x="296" y="333" font-size="106" font-style="italic">Ayu</text>
+  <text x="296" y="394" font-size="51" fill="#d6b87c">&amp;</text>
+  <text x="296" y="481" font-size="104" font-style="italic">Dimas</text>
+  <text x="296" y="575" font-size="28" letter-spacing="2">12 DESEMBER 2027</text>
+  <text x="296" y="612" font-size="21" letter-spacing="2">10.00 – 13.00 WIB</text>
+  <text x="296" y="693" font-size="31">Pendopo Taman Sari</text>
+  <text x="296" y="729" font-size="18" letter-spacing="4">SURABAYA</text>
+ </g>
+</svg>

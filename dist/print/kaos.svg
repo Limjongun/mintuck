@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260mm" height="300mm" viewBox="0 0 520 600">
+ <title>Puncak • sablon untuk kaos gelap</title>
+ <g fill="#fff7df" text-anchor="middle" font-family="Arial, sans-serif" font-weight="bold">
+  <text x="260" y="59" font-size="18" letter-spacing="7">SERI PENDAKIAN</text>
+  <text x="260" y="165" font-size="105" letter-spacing="-5" textLength="463" lengthAdjust="spacingAndGlyphs">PUNCAK</text>
+  <g id="matahari" fill="#ff713c">
+   <path d="M134 272a144 144 0 0 1 252 0zM127 288h266l6 16H121zM117 319h286v12H117zM117 345h286v9H117z"/>
+  </g>
+  <path id="punggung" d="M25 439l127-130 41 27 78-105 58 94 26-19 136 157H29l70-17 53-92-66 61 97-51-13 35 100-133-38 96 47-39-20 49 61-18-16-34 42 46-15-24 87 83-73-34 33 38-93-47-84 54 43-49-80 30 9-31-58 37 24-40z" fill-rule="evenodd"/>
+  <path fill="#ff713c" d="M29 479h462v6H29z"/>
+  <text x="260" y="529" font-size="29" letter-spacing="3">JEJAK DI ATAS AWAN</text>
+  <text x="260" y="565" font-size="14" letter-spacing="5">JAWA TIMUR • INDONESIA</text>
+ </g>
+</svg>

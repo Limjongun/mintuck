@@ -43,7 +43,7 @@ function show(title,content,back='',close='close'){
 modal.addEventListener('close',()=>{pending=null;cleanup();cleanup=()=>{};modal.replaceChildren();render()})
 modal.onclick=e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
 const toolCategories=['Semua','Gratis',...shelves,'Game']
-const productCategories=['Semua',...digitalGroups.map(([name])=>name)]
+const productCategories=['Semua',printCategory,...digitalGroups.map(([name])=>name)]
 let digital=false, browsing=false
 const segmentSlug=()=>digital?'produk-digital':'tools'
 const sections=()=>digital?productCategories:toolCategories
@@ -52,16 +52,22 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-')
 function catalogLink(c){
  return '#'+segmentSlug()+(c==='Semua'?'':'/'+slug(c))
 }
+const printSelect=$('#printSection')
+printSelect.innerHTML=['Semua jenis',...printSections].map((label,i)=>'<option value="'+(i?slug(label):'')+'">'+label+'</option>').join('')
+printSelect.onchange=()=>changeCategory(printCategory,printSelect.value)
+$('[data-segment="produk-digital"] b').textContent=digitalProducts.length
 const secondNav=$('nav.segments').cloneNode(true)
 secondNav.setAttribute('aria-label','Pilih katalog')
 $('#catalogSegments').append(secondNav)
 function routeCatalog(){
- const [route,sub]=location.hash.slice(1).split('/')
+ const [route,sub,kind]=location.hash.slice(1).split('/')
  if(!['','home','catalog','tools','produk-digital'].includes(route)&&$('#grid').children.length)return
  if(modal.open)modal.close()
  browsing=route==='tools'||route==='produk-digital'
  digital=route==='produk-digital'
  category=sections().find(c=>slug(c)===sub)||'Semua'
+ printSelect.hidden=category!==printCategory
+ printSelect.value=!printSelect.hidden&&printSections.some(c=>slug(c)===kind)?kind:''
  shown=12
  $('#shop').classList.toggle('browse',browsing)
  $('#shop').classList.toggle('digital',digital)
@@ -73,7 +79,7 @@ function routeCatalog(){
  $('.search span').textContent=digital?'Cari produk...':'Cari tools...'
  $('.search').setAttribute('aria-label',digital?'Cari produk digital':'Cari tools')
  $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
- $('#catalogIntro').textContent=!browsing?'':digital?'54 jenis produk dalam 10 kategori. Lihat contoh dan simpan pilihanmu.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('#catalogIntro').textContent=!browsing?'':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Unduh contoh SVG atau simpan pilihanmu.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
  $('#bundle').hidden=digital
  render()
  updateRail()
@@ -82,8 +88,8 @@ function updateRail(){
  const down=browsing||$('#catalog').getBoundingClientRect().top<innerHeight/2
  document.querySelectorAll('aside a').forEach((a,i)=>a.classList.toggle('active',+down===i))
 }
-function changeCategory(c){
- const href=catalogLink(c)
+function changeCategory(c,kind=''){
+ const href=catalogLink(c)+(kind?'/'+kind:'')
  if(modal.open)modal.close()
  if(location.hash!==href)history.pushState(null,'',href)
  routeCatalog()
@@ -97,14 +103,14 @@ function digitalDetail(p){
  const saved=state.saved.includes(p.id)
  show(p.name,productCover(p)+'<div class="flex"><strong>'+p.cat+'</strong><span class="note">D'+String(p.number).padStart(2,'0')+'</span></div>'+
  '<div class="box"><span class="note">Contoh produk</span><h3>'+p.sub+'</h3><p>'+p.format+'</p></div>'+
- '<p class="note">Ini pratinjau jenis produk. File atau akses belum tersedia.</p>'+
- button(icon('Bookmark')+(saved?'Hapus dari koleksi':'Simpan ke koleksi'),'save:'+p.id,saved?'alt':'green')+
+ (printSamples[p.number]?sampleDetails(p):'<p class="note">Ini pratinjau jenis produk. File atau akses belum tersedia.</p>')+
+ button(icon('Bookmark')+(saved?'Hapus dari koleksi':'Simpan ke koleksi'),'save:'+p.id,saved||printSamples[p.number]?'alt':'green')+
  button('Lihat kategori '+p.cat,'group:'+p.number,'alt'))
 }
 function productTile(p){
  const saved=state.saved.includes(p.id)
  return '<article class="tile product"><button data-action="open:'+p.id+'">'+productCover(p)+
- '<span class="product-kind">'+p.cat+'</span><strong>'+p.name+'</strong><small>'+p.format+'</small><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
+ '<span class="product-kind">'+(p.section||p.cat) +'</span><strong>'+p.name+'</strong><small>'+(printSamples[p.number]?'SVG gratis':p.format)+'</small><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
  '<button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
 }
 
@@ -115,12 +121,12 @@ function tile(p,art){
 function render(){
  $('#count').hidden=!state.bag.length;$('#count').textContent=state.bag.length
  $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
- $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+c+'</button>').join('')
- const matches=inventory().filter(p=>category==='Semua'||category===p.cat||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
+ $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+(c===printCategory?icon('Shirt'):'')+c+'</button>').join('')
+ const matches=inventory().filter(p=>category==='Semua'||(category===p.cat&&(!printSelect.value||slug(p.section)===printSelect.value))||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
  $('#grid').innerHTML=matches.slice(0,shown).map(p=>digital?productTile(p):tile(p,false)).join('')
  $('#more').hidden=matches.length<=shown
  const total=category==='Semua'&&!digital?'120 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
- $('#tally').textContent=(category==='Semua'?'Semua':category)+' · '+total
+ $('#tally').textContent=(category===printCategory?'':category+' · ')+total
  if(!$('#more').hidden)$('#more').textContent='Tampilkan '+Math.min(12,matches.length-shown)+' lagi'
 }
 $('#quick').innerHTML=['photo','pdf','csv','timer'].map(get).map(p=>'<button data-action="run:'+p.id+'">'+icon(p.ic)+'<span><strong>'+p.name+'</strong><small>'+p.sub+'</small></span></button>').join('')
@@ -144,9 +150,9 @@ function detail(p){
  (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
 }
 function search(){
- show(digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(digital?'Cari e-book, CV, Notion...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ show(digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
  const q=$('#query'),hits=$('#hits')
- q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/&/g,' dan ')
+ q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/\bdesign\b/g,'desain').replace(/\bkaus\b/g,'kaos').replace(/&/g,' dan ')
  const tokens=normalize(q.value.trim()).split(/\s+/)
  const found=(digital?digitalProducts:[...catalog,pack]).filter(p=>{
   const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
@@ -192,7 +198,7 @@ function act(action){
  case 'close':modal.close();break
  case 'prev':case 'next':offset=(offset+(k==='prev'?5:1))%6;render();break
  case 'categories':categoryList();break
- case 'group':digital=true;changeCategory(digitalProducts[Number(id)-1].cat);break
+ case 'group':digital=true;changeCategory(get('dp'+id).cat);break
  case 'more':shown+=12;render();break
  case 'select':case 'catalog':case 'filter':changeCategory(id||'Semua');break
  case 'saved':collection();break
@@ -202,7 +208,7 @@ function act(action){
  notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
  case 'search':search();break
  case 'account':if(googleUser||demoActive())account();else location.hash='login';break
- case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. File dan akses belum tersedia.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
+ case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. Kartu bertanda SVG gratis menyediakan contoh desain yang dapat diunduh. Produk lainnya masih berupa pratinjau.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
  case 'recent':show('Terakhir dipakai',list(state.recent.map(get),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
  case 'clear':state.recent=[];save();act('recent');break
  case 'pack':detail(pack);break

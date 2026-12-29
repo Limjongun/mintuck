@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="420mm" height="260mm" viewBox="0 0 840 520">
+ <title>Atlas • rancangan jersey depan dan belakang</title>
+ <defs>
+  <g id="seragam">
+   <path fill="#162253" d="M154 64Q210 76 266 64L349 93 405 199 330 235 313 202 320 453Q210 467 100 453L107 202 90 235 15 199 71 93Z"/>
+   <path fill="#5556fd" d="M154 64L74 94 22 188 97 150 116 114ZM266 64L346 94 398 188 323 150 304 114Z"/>
+   <path fill="#c1ff52" d="M15 199L22 185 97 221 90 235ZM405 199L398 185 323 221 330 235Z"/>
+   <path fill="#4243da" d="M103 370L260 248 165 357 315 255 317 312 161 454 100 453ZM276 456L319 370 320 453Z"/>
+   <path fill="#8383ff" d="M101 424L185 338 102 395ZM188 456L318 318 317 345Z"/>
+   <path stroke="#c1ff52" stroke-width="5" fill="none" d="M101 442Q210 457 319 442M138 72L106 163M282 72L314 163"/>
+   <path fill="#090e32" d="M154 64Q210 51 266 64Q210 122 154 64Z"/>
+  </g>
+ </defs>
+ <g font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#fff">
+  <g id="depan">
+   <use xlink:href="#seragam"/>
+   <path fill="none" stroke="#c1ff52" stroke-width="11" d="M154 64Q175 91 210 103Q245 91 266 64"/>
+   <path fill="#c1ff52" d="M258 137h29v21l-15 11-14-11Z"/>
+   <path fill="#162253" d="M264 155l8-14 9 14-9-5Z"/>
+   <text x="143" y="158" font-size="22" font-style="italic">07</text>
+   <text x="208" y="240" font-size="51" font-style="italic" letter-spacing="-3">ATLAS</text>
+   <text x="211" y="263" font-size="10" letter-spacing="5">SPORT CLUB</text>
+  </g>
+  <g id="belakang" transform="translate(420)">
+   <use xlink:href="#seragam"/>
+   <path fill="none" stroke="#c1ff52" stroke-width="10" d="M154 64Q210 92 266 64"/>
+   <text x="210" y="161" font-size="26" letter-spacing="4">PEMAIN</text>
+   <text x="205" y="306" font-size="158" letter-spacing="-10" fill="#c1ff52" stroke="#162253" stroke-width="3">07</text>
+  </g>
+ </g>
+</svg>

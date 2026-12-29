@@ -12,7 +12,7 @@ const digitalGroups=[
  ['Gaya hidup','Sparkles']
 ]
 // Group, label, original searchable name, example, format, illustration, cover title.
-const digitalProducts=[
+const digitalProducts=includePrintProducts([
  [0,'E-book','Ebooks','Panduan foto produk dengan kamera HP','PDF · EPUB','book','Studio Saku'],
  [0,'Buku latihan','Workbooks','Latihan menulis dari ide sampai draf pertama','PDF interaktif','paper','Ruang Kata'],
  [1,'Planner cetak','Printable planners','Agenda mingguan dengan tiga prioritas harian','PDF A4 · A5','plan','Weekly'],
@@ -71,10 +71,11 @@ const digitalProducts=[
  const [cat,ic]=digitalGroups[group],number=index+1
  return {id:'dp'+number,digital:true,number,cat,ic,name,sub,format,style,cover,en,
    tags:[en,format,cover,number,String(number).padStart(3,'0'),'D'+String(number).padStart(2,'0')].join(' ')}
-})
+}))
 
 // Lightweight, original vector covers for product types. No asset downloads.
 function productCover(p){
+ if(printSamples[p.number])return sampleCover(p)
  const [bg,color,ink,accent]=[
   ['#e4ddff','#7549e5','#28175d','#d7fc47'],['#ffdfd7','#ff7759','#512430','#fff09e'],
   ['#cee5ff','#3875db','#11316b','#cbf6ff'],['#daf1c9','#9bd259','#1e4633','#faf689'],
@@ -101,6 +102,22 @@ function productCover(p){
  case 'video':case 'photo':
   art=rect(57,22,186,124,'white',8)+rect(64,29,172,90,color,5)+'<circle cx="182" cy="58" r="21" fill="'+accent+'"/><path d="M64 104L113 60 176 119H64Z" fill="'+bg+'"/><path d="M90 119L159 74 201 93 236 63V119Z" fill="'+ink+'"/>'+text(67,137,11,p.cover)
   if(p.style==='video')art+='<circle cx="150" cy="75" r="21" fill="white"/><path d="M145 65L160 75 145 85Z" fill="'+ink+'"/>';break
+ case 'jersey':
+  art='<path fill="'+ink+'" d="M127 14Q150 36 173 14L208 26 235 67 204 85 194 69V151H106V69L96 85 65 67 92 26Z"/><path fill="'+color+'" d="M106 118L194 61V91L106 147ZM143 151L194 113V151Z"/><path d="M127 14Q150 52 173 14M69 62L99 79M231 62L201 79" fill="none" stroke="'+accent+'" stroke-width="7"/>'+text(121,62,14,p.cover,'white')+text(122,115,48,'0'+p.number%10,accent);break
+ case 'bag':
+  art='<path d="M115 63C115 0 185 0 185 63" stroke="'+ink+'" stroke-width="8" fill="none"/>'+rect(90,52,120,100,color,5)+flower(150,94,30)+text(125,140,14,p.cover);break
+ case 'seal':
+  art='<circle cx="150" cy="84" r="68" fill="'+color+'" stroke="white" stroke-width="7"/><circle cx="150" cy="84" r="56" fill="none" stroke="'+ink+'" stroke-width="2"/>'+flower(150,65,24)+text(116,114,20,p.cover);break
+ case 'pattern':
+  art=rect(56,22,188,124,ink,6)+repeat(24,i=>flower(73+i%6*31,38+Math.floor(i/6)*31,12));break
+ case 'wide':case 'stand':
+  art=p.style==='wide'?rect(27,44,246,82,color,4)+text(41,96,25,p.cover)+flower(223,85,34):rect(107,13,86,132,ink,1)+flower(150,93,32)+text(116,46,17,p.cover,'white')+rect(99,145,102,9,color);turn=0;break
+ case 'tag':
+  art='<path fill="'+ink+'" d="M99 46L130 16H170L201 46V152H99Z"/><circle cx="150" cy="37" r="6" fill="'+bg+'"/>'+text(114,89,19,p.cover,'white')+repeat(19,i=>rect(113+i*4,111,(i%3)+1,21,accent,0));break
+ case 'box':
+  art='<path fill="'+color+'" d="M60 59L149 16 240 59V119L150 157 60 119Z"/><path fill="'+ink+'" d="M150 95L240 59V119L150 157Z"/><path fill="'+accent+'" d="M60 59L149 16 240 59 150 95Z"/>'+flower(106,105,22);break
+ case 'mug':
+  art='<ellipse cx="205" cy="89" rx="32" ry="29" stroke="'+ink+'" stroke-width="12" fill="none"/>'+rect(85,38,122,109,ink,19)+'<ellipse cx="146" cy="40" rx="57" ry="14" stroke="'+ink+'" stroke-width="8" fill="'+color+'"/>'+flower(146,98,32);break
  case 'tee':
   art='<path fill="'+ink+'" d="M125 22Q150 48 175 22L210 33 236 68 205 89 193 75V148H107V75L95 89 64 68 90 33Z"/>'+text(118,84,22,p.cover,accent);break
  case 'type':art=text(69,122,132,'Aa',ink)+flower(221,48,19);break

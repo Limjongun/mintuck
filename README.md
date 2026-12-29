@@ -3,9 +3,9 @@
 Navigasi utama membagi etalase menjadi dua segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
-- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 54 jenis produk dalam 10 kategori. Kartu menampilkan ilustrasi, contoh isi dan format. Katalog ini belum berisi file jualan atau akses langganan.
+- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh dari kartu kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Entri lain masih berupa pratinjau.
 
-Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D54. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
+Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
 
 ## Menjalankan secara lokal
 
@@ -20,6 +20,7 @@ Buka [halaman lokal](http://localhost:8000/). Modul PDF.js beserta worker membut
 ## Susunan kode
 
 - [shelf.js](dist/shelf.js) memetakan katalog, nomor alat, nama dan alias.
+- [print.js](dist/print.js) mengatur urutan, subkategori, dan tautan ke [contoh SVG](dist/print). ID lama D31, D38 dan D40 tetap dipakai saat berpindah kategori.
 - [products.js](dist/products.js) memetakan jenis produk, alias pencarian, format dan sampul SVG.
 - [main.js](dist/main.js) mengatur etalase, koleksi, pencarian, keranjang, dan simulasi transaksi.
 - [studio.js](dist/studio.js) berisi 115 definisi alat, formulir, validasi, pratinjau, pencetakan, serta ekspor lokal.

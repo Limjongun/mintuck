@@ -70,19 +70,28 @@
  modal.close()
  await wait(()=>!modal.childNodes.length)
  const verify=(ok,msg)=>{if(!ok)throw Error(msg)}
- verify(new Set(digitalProducts.map(p=>p.id)).size===54,'Digital product count')
+ verify(new Set(digitalProducts.map(p=>p.id)).size===100,'Digital product count')
  digital=true
+ verify(sections()[1]===printCategory,'Print category order')
+ verify(digitalProducts.slice(0,4).map(p=>p.id).join(',')==='dp40,dp55,dp56,dp57','Featured print designs')
+ for(const item of printSections){
+  changeCategory(printCategory,slug(item))
+  const items=digitalProducts.filter(p=>p.section===item)
+  verify(items.length===7&&items.every(p=>$('#grid [data-action="open:'+p.id+'"]')),'Print filter '+item)
+ }
  for(const c of sections().slice(1)){
   changeCategory(c)
+  while(!$('#more').hidden&&shown<digitalProducts.length)act('more')
   const expected=digitalProducts.filter(p=>p.cat===c).length
   verify(expected>0&&document.querySelectorAll('#grid .product').length===expected,'Category '+c)
  }
  changeCategory('Semua')
- while(!$('#more').hidden&&shown<60)act('more')
- verify(document.querySelectorAll('#grid .product').length===54,'Pagination')
+ while(!$('#more').hidden&&shown<digitalProducts.length)act('more')
+ verify(document.querySelectorAll('#grid .product').length===100,'Pagination')
  for(const p of digitalProducts){
   detail(p)
   verify($('#title').textContent===p.name&&$('#modal .product-cover'),'Preview '+p.id)
+  if(printSamples[p.number])verify($('#modal a[download]')?.getAttribute('href')==='print/'+printSamples[p.number][0]+'.svg','SVG '+p.id)
   search()
   const input=$('#query')
   for(const term of [p.name,p.en,'D'+String(p.number).padStart(2,'0')]){
