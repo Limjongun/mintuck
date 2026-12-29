@@ -30,36 +30,56 @@ async function channels(env,send){
    code:c.code,name:c.name,min:Math.max(1000,Number(c.min_amount)||1000),max:Number(c.max_amount)||Number.MAX_SAFE_INTEGER
  }))
 }
-async function sendBill(env,send,user,p){
- if(p.state!=='creating')return reply(publicBill(p))
- if(now()-p.created_at>23*3600)return error('Transaksi perlu diperiksa admin. Jangan membuat pembayaran kedua.',409)
- const query=env.DB.prepare.bind(env.DB)
- const res=await gateway(env,send,'/transaction/create',{
-  channel_code:p.channel,amount:p.base,reference_id:p.reference,customer_name:user.name,
-  customer_email:user.email,return_url:env.APP_ORIGIN+'/dashboard/#credit'
- })
- if(!res.ok){
-  if([400,401,403,404,422].includes(res.status)){
-   await query("UPDATE invoices SET state='failed',updated_at=? WHERE reference=? AND state='creating'").bind(now(),p.reference).run()
-   return error('Paymenku menolak transaksi. Periksa konfigurasi, kanal dan nominal.',422)
-  }
-  return error('Belum ada konfirmasi dari Paymenku. Lanjutkan invoice yang sama di menu Kredit.',503)
- }
- const data=res.data, amount=idr(data?.amount)
+function paymentLink(p,data,lookup=false){
+ if(!data||data.reference_id!==p.reference||data.status!=='pending')return null
+ const amount=idr(data.amount),test=p.mode==='sandbox'
+ if(!Number.isSafeInteger(amount)||amount<p.base||typeof data.trx_id!=='string'||!data.trx_id.startsWith(test?'SBOX':'IDP'))return null
+ const channel=data.payment_channel?.code??data.payment_channel
+ if((lookup||channel!=null)&&channel!==p.channel)return null
+ if((lookup||data.is_sandbox!=null)&&data.is_sandbox!==test)return null
  let dest
- try{dest=new URL(data.pay_url)}catch{}
- if(!dest||dest.origin!=='https://paymenku.com'||dest.username||dest.password||!dest.pathname.startsWith('/pay/')||
-   data.reference_id!==p.reference||data.status!=='pending'||!Number.isSafeInteger(amount)||amount<p.base||
-   !data.trx_id?.startsWith(p.mode==='sandbox'?'SBOX':'IDP'))return error('Respons pembayaran belum cocok. Periksa invoice di menu Kredit.',502)
- if(p.mode==='sandbox'){
+ try{dest=new URL(data.pay_url)}catch{return null}
+ if(dest.origin!=='https://paymenku.com'||dest.username||dest.password||dest.pathname!=='/pay/'+data.trx_id)return null
+ if(test){
   const simulator=data.simulator_url||data.payment_info?.simulator_url
   if(simulator)try{
    const link=new URL(simulator)
    if(link.origin===dest.origin&&!link.username&&!link.password)dest=link
   }catch{}
  }
+ return {trx:data.trx_id,url:dest.href,amount}
+}
+async function sendBill(env,send,user,p,resume=false){
+ if(p.state!=='creating')return reply(publicBill(p))
+ const query=env.DB.prepare.bind(env.DB)
+ const lookup=()=>gateway(env,send,'/check-status/'+encodeURIComponent(p.reference))
+ const waiting=()=>error('Tagihan belum terkonfirmasi. Lanjutkan transaksi yang sama dari riwayat.',503)
+ let link
+ if(resume){
+  const prior=await lookup()
+  if(prior.ok)link=paymentLink(p,prior.data,true)
+  if(!link&&prior.status!==404)return waiting()
+ }
+ if(!link){
+  if(now()-p.created_at>23*3600)return error('Transaksi perlu diperiksa admin. Jangan membuat pembayaran kedua.',409)
+  const res=await gateway(env,send,'/transaction/create',{
+   channel_code:p.channel,amount:p.base,reference_id:p.reference,customer_name:user.name,
+   customer_email:user.email,return_url:env.APP_ORIGIN+'/dashboard/#credit'
+  }).catch(()=>null)
+  link=res?.ok&&paymentLink(p,res.data)
+  if(!link){
+   // A partial create response or timeout can still leave a valid invoice at Paymenku.
+   const check=await lookup()
+   link=check.ok&&paymentLink(p,check.data,true)
+   if(!link&&check.status===404&&[400,401,403,404,422].includes(res?.status)){
+    await query("UPDATE invoices SET state='failed',updated_at=? WHERE reference=? AND state='creating'").bind(now(),p.reference).run()
+    return error('Paymenku menolak transaksi. Periksa konfigurasi, kanal dan nominal.',422)
+   }
+   if(!link)return waiting()
+  }
+ }
  const saved=await query("UPDATE invoices SET state='pending',trx=?,pay_url=?,gross=?,updated_at=? WHERE reference=? AND state='creating' RETURNING *")
-  .bind(data.trx_id,dest.href,amount,now(),p.reference).first()
+  .bind(link.trx,link.url,link.amount,now(),p.reference).first()
  return reply(publicBill(saved||await query('SELECT * FROM invoices WHERE reference=?').bind(p.reference).first()))
 }
 async function verify(req,secret,raw){
@@ -111,7 +131,7 @@ async function create(env,user,send,mode,b){
   Array.isArray(b.items)?b.items.map(i=>[i?.id,i?.price,i?.revision]):null])
  const previous=await db.prepare('SELECT * FROM invoices WHERE user_id=? AND request_key=? AND mode=?').bind(user.id,b.key,mode).first()
  if(previous&&previous.intent!==intent)return error('Permintaan berubah. Periksa riwayat transaksi.',409)
- if(previous)return sendBill(env,send,user,previous)
+ if(previous)return sendBill(env,send,user,previous,true)
  const pack=b.pack&&packages.find(p=>p.id===b.pack)
  const items=[]
  let base,units=0,label
@@ -162,10 +182,11 @@ export async function billing(req,env,user,send){
   if(path==='/api/billing'&&req.method==='GET'){
    const data=await db.batch([
     db.prepare(sumSql).bind(user.id,scope),
-    db.prepare('SELECT * FROM invoices WHERE user_id=? AND mode=? ORDER BY rowid DESC LIMIT 50').bind(user.id,scope),
+    db.prepare(`SELECT i.*, (SELECT json_group_array(product_id) FROM invoice_items WHERE reference=i.reference AND reserved=1) AS reserved_ids
+      FROM invoices i WHERE i.user_id=? AND i.mode=? ORDER BY i.rowid DESC LIMIT 50`).bind(user.id,scope),
     db.prepare('SELECT l.delta,l.event,l.created_at,i.label FROM credit_log l JOIN invoices i ON l.reference=i.reference WHERE l.user_id=? AND l.mode=? ORDER BY l.id DESC LIMIT 50').bind(user.id,scope)
    ])
-   return reply({mode:enabled?mode:'off',packages,balance:data[0].results[0].balance,bills:data[1].results.map(publicBill),ledger:data[2].results})
+   return reply({mode:enabled?mode:'off',packages,balance:data[0].results[0].balance,bills:data[1].results.map(p=>({...publicBill(p),reservedIds:JSON.parse(p.reserved_ids||'[]')})),ledger:data[2].results})
   }
   if(path==='/api/billing/admin'&&req.method==='GET'){
    if(user.role!=='admin')return error('Khusus admin.',403)
@@ -184,13 +205,13 @@ export async function billing(req,env,user,send){
   if(path==='/api/billing/resume'&&typeof b.reference==='string'){
    const p=await db.prepare("SELECT * FROM invoices WHERE reference=? AND user_id=? AND mode=? AND method='paymenku'").bind(b.reference,user.id,mode).first()
    if(!p)return error('Invoice tidak ditemukan.',404)
-   return await sendBill(env,send,user,p)
+   return await sendBill(env,send,user,p,true)
   }
   return error('Tidak ditemukan.',404)
  }catch(e){
   if(/credit_low/.test(e.message))return error('Kredit tidak cukup. Isi ulang atau bayar langsung.',409)
   if(/constraint|ownership_conflict/i.test(e.message))return error('Cek koleksi dan invoice. Produk sudah dipesan atau sedang diproses.',409)
   if(e instanceof SyntaxError)return error('Data tidak valid.')
-  return error('Transaksi belum terkonfirmasi. Periksa riwayat kredit sebelum mencoba lagi.',503)
+  return error('Transaksi belum terkonfirmasi. Periksa riwayat transaksi sebelum mencoba lagi.',503)
  }
 }

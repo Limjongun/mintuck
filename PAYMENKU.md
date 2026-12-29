@@ -8,7 +8,7 @@ Produk Rp0 tetap bisa diambil tanpa membuat tagihan. Kartu contoh dan alat yang 
 
 [Template Penjualan](https://minttuck.ekoalem55.workers.dev/#item-1) seharga Rp1.000 memakai file CSV bawaan Worker (`minttuck:sales-csv-v1`). Produk ini dapat diarsipkan dari admin setelah pengujian. Unduhan tetap memerlukan pesanan yang disetujui. Produk lain tetap memakai Google Drive.
 
-1. Masuk lewat Google, buka produk, tinjau pesanan dan pilih QRIS. Periksa biaya kanal dan total di tagihan sebelum membayar. Dalam mode live, pembayaran menggunakan uang sungguhan.
+1. Masuk lewat Google, buka produk, lalu pilih Tinjau pesanan → Bayar langsung → QRIS. Saldo kredit boleh nol. Pilih Pakai kredit hanya untuk membayar dengan saldo. Periksa biaya kanal dan total di tagihan sebelum membayar. Dalam mode live, pembayaran menggunakan uang sungguhan.
 2. Jika tagihan sudah dibuat, lanjutkan dari Kredit & transaksi. Jangan membuat tagihan kedua untuk transaksi yang sama.
 3. Sesudah membayar, buka Kredit & transaksi dan klik Perbarui. Label **Webhook terverifikasi** muncul pada tagihan Paymenku yang berstatus lunas. Klik Buka koleksi untuk mengunduh CSV. Admin dapat memeriksa referensi yang sama di Pembayaran.
 4. Jika merchant menunjukkan lunas sedangkan MintTuck masih menunggu, periksa riwayat pengiriman callback dan respons HTTP merchant. Jangan membayar ulang. Cek signature untuk 401, referensi untuk 404, serta kanal, ID transaksi dan jumlah bruto untuk 409. Respons 503 dapat berarti gateway nonaktif atau tagihan masih dalam proses pembuatan.
@@ -71,7 +71,7 @@ Diagram menunjukkan transaksi live yang berhasil. [Migrasi D1](migrations/0003_p
 
 ## Operasi dan penanganan masalah
 
-- Kunci permintaan terikat pada pengguna, mode dan isi checkout. Worker memakai referensi tagihan sebagai Idempotency-Key ke Paymenku. Jika koneksi putus saat pembuatan tagihan, lanjutkan tagihan yang sama dari riwayat. Setelah 23 jam, cek manual sebelum melakukan tindakan lain.
+- Kunci permintaan terikat pada pengguna, mode dan isi checkout. Worker memakai referensi tagihan sebagai Idempotency-Key ke Paymenku. Jika koneksi putus saat pembuatan tagihan, lanjutkan tagihan yang sama dari riwayat. Jika respons awal tidak lengkap, Worker meminta status resmi berdasarkan referensi yang sama. Hanya tautan yang cocok dengan tagihan menunggu pembayaran yang dapat dipulihkan. Pengecekan ini tidak melunasi tagihan. Setelah 23 jam, Worker tidak mengirim ulang permintaan pembuatan tagihan.
 - Nominal produk dihitung dari D1 dan nominal paket berasal dari Worker. Halaman bayar menampilkan total respons Paymenku termasuk biaya yang dibebankan kepada pembeli. Redirect kembali ke toko tidak melunasi pesanan.
 - Worker memeriksa HMAC-SHA256 dari timestamp dan badan asli, batas waktu lima menit, mode, referensi, ID transaksi, kanal dan nominal bruto. Perubahan status bersyarat dan indeks unik melindungi mutasi dari pengiriman ulang. Bila webhook tidak masuk, cocokkan referensi dengan merchant dan periksa pengiriman ulang webhook. Tidak ada polling otomatis.
 - Status gagal, batal atau kedaluwarsa melepas reservasi. Pembayaran terlambat dan perubahan produk saat menunggu pembayaran masuk ke `review`. Admin perlu memeriksa transaksi, memulihkan produk atau memproses refund melalui merchant. Hindari mengubah produk dengan tagihan aktif. Belum ada tombol penyelesaian sengketa otomatis.

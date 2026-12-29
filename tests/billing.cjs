@@ -10,11 +10,18 @@ const script=buildSync({entryPoints:['worker/index.mjs'],bundle:true,format:'esm
 for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async t=>{
  const sandbox=mode==='sandbox',key=sandbox?'sk_test_fake':'sk_live_fake'
  const calls=new Map()
+ let partial=false,lookups=0,invalidLookup=false
  const worker={name:'test',modules:true,compatibilityDate:'2026-01-01',script,
   bindings:{APP_ORIGIN:origin,PAYMENKU_MODE:mode,PAYMENKU_API_KEY:key,PAYMENKU_WEBHOOK_SECRET:secret},d1Databases:['DB'],
   outboundService:async req=>{
    assert.equal(req.headers.get('Authorization'),'Bearer '+key)
    if(req.url==='https://paymenku.com/api/v1/payment-channels')return MFResponse.json({status:'success',data:[{code:'qris',name:'QRIS',min_amount:1000,max_amount:10000000}]})
+   if(req.url.startsWith('https://paymenku.com/api/v1/check-status/')){
+    lookups++
+    const data=calls.get(req.url.split('/').pop())
+    assert.equal(req.method,'GET')
+    return MFResponse.json({status:'success',data:{...data,is_sandbox:sandbox,payment_channel:{code:invalidLookup?'other':'qris'}}})
+   }
    assert.equal(req.url,'https://paymenku.com/api/v1/transaction/create')
    const b=await req.json(),id=b.reference_id
    assert.equal(req.headers.get('Idempotency-Key'),id)
@@ -23,6 +30,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
    const trx_id=calls.get(id)?.trx_id||(sandbox?'SBOX':'IDP')+(calls.size+1)
    const data={trx_id,reference_id:id,status:'pending',amount:(b.amount+305)+'.00',pay_url:'https://paymenku.com/pay/'+trx_id}
    calls.set(id,data)
+   if(partial)return MFResponse.json({status:'success',data:{trx_id,pay_url:data.pay_url}})
    return MFResponse.json({status:'success',data})
   }}
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker]}))
@@ -85,7 +93,24 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  assert.equal((await call('library')).orders.length,sandbox?1:2)
  await db.prepare("UPDATE products SET drive_url='minttuck:sales-csv-v1' WHERE id=3").run()
  const download=(user='admin')=>mf.dispatchFetch(origin+'/api/download/3',{headers:{Cookie:'__Host-mt_session='+user}})
+ partial=true
  const p=await checkout({items:items(3,4)})
+ assert.equal(p.state,'pending')
+ assert.equal(lookups,1)
+ assert.deepEqual((await call()).bills.find(x=>x.reference===p.reference).reservedIds.sort(),[3,4])
+ assert.equal(p.gross,12305)
+ assert.ok(p.pay_url.startsWith('https://paymenku.com/pay/'))
+ invalidLookup=true
+ const before=calls.size
+ assert.equal((await checkout({pack:'plus'})).status,503)
+ const unknown=(await call()).bills[0]
+ assert.equal(unknown.state,'creating')
+ assert.equal(unknown.pay_url,null)
+ invalidLookup=false
+ const recovered=await call('billing/resume',{mode,reference:unknown.reference})
+ assert.equal(recovered.state,'pending')
+ assert.equal(calls.size,before+1)
+ partial=false
  assert.equal((await download()).status,403)
  assert.equal((await checkout({items:items(3)})).status,409)
  assert.equal((await notify(p)).status,200)
