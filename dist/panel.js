@@ -100,9 +100,9 @@ function row(p,key){
 }
 function library(){
  const items=db.orders.filter(o=>tab==='history'||o.status==='approved')
- panel.insertAdjacentHTML('beforeend',`<p class="intro">${tab==='library'?'Buka tautan Google Drive untuk mengunduh produk yang telah disetujui.':'Pesanan produk terbit tampil di sini. Simulasi tetap tersimpan di perangkat.'}</p>
+ panel.insertAdjacentHTML('beforeend',`<p class="intro">${tab==='library'?'Unduh produk yang sudah kamu miliki.':'Pesanan produk terbit tampil di sini. Simulasi tetap tersimpan di perangkat.'}</p>
  <section>${items.map(o=>`<div class="row library">${pic(o,true)}<div class="name"><strong>${esc(o.name)}</strong><small>${esc(o.format)} · ${esc(o.license)} · ${date(o.created_at)}</small></div>${badge(o.status)}
- ${o.status==='approved'&&!o.unavailable?`<a class="btn primary" href="/api/download/${o.product_id}" target="_blank" rel="noreferrer">${ico('Download')}Google Drive</a><button data-copy="${ o.product_id }" aria-label="Salin tautan unduhan">${ico('Copy')}Salin</button>`:o.unavailable?'<small>Belum tersedia</small>':money(o.price)}</div>`).join('')||empty(tab==='library'?'Belum ada produk di koleksi. Cek statusnya di Riwayat pesanan.':'Belum ada pesanan.','FolderOpen')}</section><a class="btn" href="/#produk-digital">Jelajahi produk ${ico('ArrowRight')}</a>`)
+ ${o.status==='approved'&&!o.unavailable?`<a class="btn primary" href="/api/download/${o.product_id}" target="_blank" rel="noreferrer">${ico('Download')}Unduh</a><button data-copy="${ o.product_id }" aria-label="Salin tautan unduhan">${ico('Copy')}Salin</button>`:o.unavailable?'<small>Belum tersedia</small>':money(o.price)}</div>`).join('')||empty(tab==='library'?'Belum ada produk di koleksi. Cek statusnya di Riwayat pesanan.':'Belum ada pesanan.','FolderOpen')}</section><a class="btn" href="/#produk-digital">Jelajahi produk ${ico('ArrowRight')}</a>`)
 }
 function openForm(key,p={}){
  const product=key==='products',sub=key==='subcategories',order=key==='orders'
@@ -124,7 +124,7 @@ function openForm(key,p={}){
  (product||sub?input('Format','format','required maxlength="70"',p.format||byId('subcategories',parent)?.format||''):'')+'</div>'+
  (product?`<label>Sampul publik<input type="file" id="image" accept="image/png,image/jpeg,image/webp"></label>
  <div class="image-row"><img class="preview" ${p.has_image?'src="/api/admin/cover/'+p.id+'?v='+p.revision+'"':'hidden'} alt="Pratinjau sampul"><button type="button" id="clearImage">Hapus sampul</button></div>
- ${input('Tautan Google Drive · privat','drive_url','type="url" maxlength="1024" placeholder="https://drive.google.com/file/d/…"')}
+ ${input(p.drive_url==='minttuck:sales-csv-v1'?'Template CSV bawaan MintTuck':'Tautan Google Drive · privat','drive_url','type="url" maxlength="1024" placeholder="https://drive.google.com/file/d/…"')}
  <small>File atau folder. Atur izin di Drive. Untuk produk berbayar, bagikan file hanya ke email pembeli yang disetujui. Harga Rp0 memberi akses otomatis.</small>`:'')}
  <p role="alert" id="formError"></p><div class="buttons">${order?(p.status==='pending'?'<button value="rejected">Tolak</button><button class="btn primary" value="approved">Setujui akses</button>':'<button class="danger" value="revoked">Cabut akses</button>'):(p.id?'<button class="danger" type="button" id="delete">Hapus</button>':'')+'<button class="btn primary" value="save">Simpan</button>'}</div></form>`
  edit.showModal()

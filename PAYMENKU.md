@@ -4,6 +4,15 @@ Pembeli yang sudah masuk dengan Google bisa membeli produk terbit satu per satu 
 
 Produk Rp0 tetap bisa diambil tanpa membuat tagihan. Kartu contoh dan alat yang berjalan di browser tidak mengurangi saldo. Mekanisme unduh lewat Google Drive tetap memakai pemeriksaan kepemilikan di server. Izin file terbatas tetap dikelola pemilik Drive.
 
+## Menguji QRIS pada produk contoh
+
+[Template Penjualan](https://minttuck.ekoalem55.workers.dev/#item-1) seharga Rp1.000 memakai file CSV bawaan Worker (`minttuck:sales-csv-v1`). Produk ini dapat diarsipkan dari admin setelah pengujian. Unduhan tetap memerlukan pesanan yang disetujui. Produk lain tetap memakai Google Drive.
+
+1. Masuk lewat Google, buka produk, tinjau pesanan dan pilih QRIS. Periksa biaya kanal dan total di tagihan sebelum membayar. Dalam mode live, pembayaran menggunakan uang sungguhan.
+2. Jika tagihan sudah dibuat, lanjutkan dari Kredit & transaksi. Jangan membuat tagihan kedua untuk transaksi yang sama.
+3. Sesudah membayar, buka Kredit & transaksi dan klik Perbarui. Label **Webhook terverifikasi** muncul pada tagihan Paymenku yang berstatus lunas. Klik Buka koleksi untuk mengunduh CSV. Admin dapat memeriksa referensi yang sama di Pembayaran.
+4. Jika merchant menunjukkan lunas sedangkan MintTuck masih menunggu, periksa riwayat pengiriman callback dan respons HTTP merchant. Jangan membayar ulang. Cek signature untuk 401, referensi untuk 404, serta kanal, ID transaksi dan jumlah bruto untuk 409. Respons 503 dapat berarti gateway nonaktif atau tagihan masih dalam proses pembuatan.
+
 ## Harga awal
 
 | Paket | Harga | Kredit masuk | Bonus kredit | Hemat efektif |

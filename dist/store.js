@@ -13,7 +13,7 @@ function shopDetail(p){
  show(p.name,'<div class="viewer live-view">'+publicThumb(p)+'</div><div class="slot-info"><div class="flex"><span class="slot-category">'+esc(p.cat)+'</span>'+
  round('Bookmark','save:'+p.id,saved?'Hapus dari koleksi':'Simpan ke koleksi',saved?'saved':'')+'</div>'+
  '<div class="slot-price">'+money(p.price)+'</div><div class="slot-meta"><span>Format</span><b>'+esc(p.format)+'</b><span>Lisensi</span><b>'+esc(p.license)+'</b></div>'+
- '<p class="live-desc">'+esc(p.description)+'</p><p class="slot-warning">'+(p.price?'Tautan Google Drive tersedia di koleksi setelah pesanan disetujui.':'Ambil gratis dengan akun Google untuk mendapatkan tautan Drive.')+'</p>'+
+ '<p class="live-desc">'+esc(p.description)+'</p><p class="slot-warning">'+(p.price?'Tautan unduhan tersedia di koleksi setelah pesanan disetujui.':'Ambil gratis dengan akun Google untuk mendapatkan tautan unduhan.')+'</p>'+
  (googleUser?button(p.price?'Tinjau pesanan':'Ambil gratis','checkout:'+p.id,'green')+
   button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):
   '<a class="action green" href="/api/auth/google?next=product&product='+p.pid+'">Masuk dengan Google</a>')+
@@ -39,7 +39,7 @@ async function shopReview(items,direct){
  }
  pending={items,userId:googleUser.id}
  show('Tinjau pesanan',items.map(p=>'<div class="flex"><b>'+esc(p.name)+'</b>'+money(p.price)+'</div>').join('')+
- '<div class="flex total"><span>Total</span>'+money(total)+'</div><p>'+(total?'Tidak ada pemotongan saldo otomatis. Admin meninjau pesanan berbayar. ':'')+'Tautan Google Drive untuk produk yang disetujui tersedia di Koleksi saya.</p>'+
+ '<div class="flex total"><span>Total</span>'+money(total)+'</div><p>'+(total?'Tidak ada pemotongan saldo otomatis. Admin meninjau pesanan berbayar. ':'')+'Tautan unduhan untuk produk yang disetujui tersedia di Koleksi saya.</p>'+
  button(total?'Kirim pesanan':'Ambil gratis','order','green'),direct?'open:'+items[0].id:'bag')
 }
 async function submitOrder(){
@@ -63,7 +63,7 @@ async function submitOrder(){
  if(pending!==order||order.userId!==googleUser?.id)return
  pending=null
  show(error?'Periksa pesanan':wait?'Pesanan diterima':'Produk tersedia',
- '<p>'+esc(error|| (wait?'Produk berbayar menunggu persetujuan admin. Cek status pesanan di dashboard.':'Tautan Google Drive tersedia di koleksi akunmu.'))+'</p>'+
+ '<p>'+esc(error|| (wait?'Produk berbayar menunggu persetujuan admin. Cek status pesanan di dashboard.':'Tautan unduhan tersedia di koleksi akunmu.'))+'</p>'+
  '<a class="action green" href="/dashboard/'+(wait||error?'#history':'')+'">'+(wait||error?'Lihat pesanan':'Buka koleksi saya')+'</a>')
 }
 async function syncCatalog(){

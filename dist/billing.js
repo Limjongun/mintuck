@@ -17,6 +17,8 @@ const Billing=(()=>{
    ${p.email?'<small>'+safe(p.email)+' · '+safe(p.trx)+'</small>':''}<small>${safe(p.reference)}</small></div>
    <div><b>${total}</b>${p.gross>p.base?'<small>Termasuk biaya '+rp(p.gross-p.base)+'</small>':''}
    <small class="bill-${p.state}">${statuses[p.state]}</small>
+   ${p.state==='paid'&&p.method==='paymenku'?'<small>Webhook terverifikasi</small>':''}
+   ${p.state==='paid'&&p.mode==='live'&&p.kind==='product'&&!p.email?'<a class="bill-link" href="/dashboard/">Buka koleksi →</a>':''}
    ${p.pay_url?'<a class="bill-btn" rel="noreferrer" href="'+safe(p.pay_url)+'">'+(p.mode==='sandbox'?'Buka simulasi':'Bayar di Paymenku')+' ↗</a>':''}
    ${p.state==='creating'&&!p.email?'<button class="bill-btn" data-resume="'+safe(p.reference)+'">Lanjutkan</button>':''}</div></div>`
  }
@@ -50,7 +52,7 @@ const Billing=(()=>{
    try{
     const p=await api('/checkout',payload)
     if(p.state==='paid'&&p.mode==='live')done?.()
-    el.innerHTML=receipt(p)+(p.state==='paid'&&p.mode==='live'&&p.kind==='product'?'<a class="bill-link" href="/dashboard/">Buka koleksi saya →</a>':
+    el.innerHTML=receipt(p)+(p.state==='paid'&&p.mode==='live'&&p.kind==='product'?'':
      '<p>Perbarui halaman Kredit untuk melihat status terakhir sebelum membuat tagihan lagi.</p>'+wallet)
     connectResume(el,d.mode)
    }catch(e){
@@ -63,7 +65,7 @@ const Billing=(()=>{
   if(spend)spend.onclick=()=>submit('credit')
   try{
    const {channels}=await api('/channels')
-   const options=channels.filter(c=>amount>=c.min&&amount<=c.max)
+   const options=channels.filter(c=>amount>=c.min&&amount<=c.max).sort((a,b)=>Number(b.code==='qris')-Number(a.code==='qris'))
    if(!options.length){box.textContent='Tidak ada kanal untuk nominal ini. Coba gabungkan beberapa produk.';return}
    box.innerHTML=`<label>Kanal pembayaran<select>${options.map(c=>'<option value="'+safe(c.code)+'">'+safe(c.name)+'</option>').join('')}</select></label>
     <small>Periksa total dan biaya kanal di tagihan sebelum membayar.</small>

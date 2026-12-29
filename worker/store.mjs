@@ -38,6 +38,18 @@ function imageData(s){
  check(arr[0]===255&&arr[1]===216&&arr[2]===255,'Format sampul salah.')
  return arr
 }
+// A single built-in test download. All other products use validated Drive URLs.
+const salesTemplate='minttuck:sales-csv-v1'
+function downloadTemplate(){
+ const header='Tanggal,Nomor Pesanan,Nama Produk,Jumlah,Harga Satuan (Rp),Diskon (Rp),Biaya Kanal (Rp),Penjualan Bersih (Rp),Metode Bayar,Catatan'
+ const rows=Array.from({length:50},(_,i)=>{
+  const row=i+2
+  const data=i===0?['','MT-001','Produk contoh',1,1000,0,0]:Array(7).fill('')
+  return [...data,'=D'+row+'*E'+row+'-F'+row+'-G'+row,i===0?'QRIS':'',i===0?'Ganti baris contoh ini':''].join(',')
+ })
+ const csv=[header,...rows,',,,,,,Total,=SUM(H2:H51),,'].join('\r\n')
+ return new Response('\uFEFF'+csv,{headers:{...headers,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="MintTuck-Penjualan.csv"'}})
+}
 const columns='id,subcategory_id,name,description,format,price,license,status,position,revision,updated_at,thumbnail IS NOT NULL AS has_image'
 const tables=['categories','subcategories','products']
 const stamp=()=>Math.floor(Date.now()/1000)
@@ -64,6 +76,7 @@ export async function storeApi(req,url,db,user,automatic=false){
   if(dl&&method==='GET'){
    const p=await sql("SELECT p.drive_url FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=? AND p.id=? AND o.status='approved' AND p.status IN ('published','archived')",user.id,Number(dl[1])).first()
    if(!p)return fail('Akses unduhan tidak tersedia.',403)
+   if(p.drive_url===salesTemplate)return downloadTemplate()
    return new Response(null,{status:302,headers:{...headers,Location:driveLink(p.drive_url,true)}})
   }
   if(path==='/api/library'&&method==='GET'){
@@ -135,7 +148,7 @@ export async function storeApi(req,url,db,user,automatic=false){
    check(['published','draft','archived'].includes(b.status))
    Object.assign(data,{subcategory_id:num(b.subcategory_id),format:field(b.format,70),description:field(b.description,2400,0),
     price:num(b.price,0,100000000),license:field(b.license,100),status:b.status,updated_at:now,
-    drive_url:b.drive_url?driveLink(field(b.drive_url,1024)):''})
+    drive_url:b.drive_url===salesTemplate?salesTemplate:b.drive_url?driveLink(field(b.drive_url,1024)):''})
    if(b.status!=='draft')check(data.drive_url,'Tambahkan tautan Google Drive.')
    if(b.thumbnail!==undefined)data.thumbnail=imageData(b.thumbnail)
   }
