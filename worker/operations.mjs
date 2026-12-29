@@ -24,8 +24,10 @@ export async function reconcile(env,send){
   try{
    const r=await send('https://paymenku.com/api/v1/check-status/'+encodeURIComponent(row.reference),{headers:{Authorization:'Bearer '+env.PAYMENKU_API_KEY},redirect:'manual',signal:AbortSignal.timeout(7000)})
    if(!r.ok)continue
-   const b=(await r.json()).data
-   if(b?.reference_id!==row.reference||b.trx_id!==row.trx||b.is_sandbox!==false||Number(b.amount)!==row.gross||b.payment_channel?.code!==row.channel||!['paid','refunded'].includes(b.status))continue
+   const body=await r.json()
+   if(body?.status!=='success')continue
+   const b=body.data
+   if(b?.reference_id!==row.reference||b.trx_id!==row.trx||b.is_sandbox!==false||Number(b.amount)!==row.gross||(b.payment_channel?.code??b.payment_channel)!==row.channel||!['paid','refunded'].includes(b.status))continue
    const [net,fee]=settlement(b,row.gross)
    if(net===null)continue
    const result=await db.prepare('UPDATE invoices SET received=?,fee=? WHERE reference=? AND received IS NULL').bind(net,fee,row.reference).run()
@@ -41,11 +43,11 @@ async function report(env,url){
  const q=(s,...args)=>args.length?env.DB.prepare(s).bind(...args):env.DB.prepare(s)
  // Recognise cash once on collection. Credit redemptions are product sales, never cash.
  const flow=`WITH movements AS (
- SELECT r.issued AS t,r.kind,r.method,r.base,r.gross,r.user_id,
+ SELECT r.issued AS t,r.kind,r.method,r.base,r.gross,r.user_id,r.reference,r.channel,
  CASE WHEN r.method='manual' THEN r.gross WHEN r.method='paymenku' THEN i.received ELSE 0 END AS net,0 AS reversal
  FROM receipts r LEFT JOIN invoices i USING(reference) WHERE r.issued>=?
  UNION ALL
- SELECT r.refunded,r.kind,r.method,r.base,r.gross,r.user_id,i.received,1 FROM receipts r JOIN invoices i USING(reference) WHERE r.refunded>=?
+ SELECT r.refunded,r.kind,r.method,r.base,r.gross,r.user_id,r.reference,r.channel,i.received,1 FROM receipts r JOIN invoices i USING(reference) WHERE r.refunded>=?
  ) `
  const data=await env.DB.batch([
  q(flow+`SELECT
@@ -66,9 +68,10 @@ async function report(env,url){
  q(`SELECT json_extract(j.value,'$.id') product_id,MAX(json_extract(j.value,'$.name')) name,COUNT(*) quantity,SUM(json_extract(j.value,'$.price')) sales
  FROM receipts r,json_each(r.items) j WHERE r.issued>=? AND r.kind='product' AND r.refunded IS NULL GROUP BY product_id ORDER BY sales DESC LIMIT 8`,start),
  q(`SELECT SUM(sent_at IS NOT NULL) sent,SUM(sent_at IS NULL AND attempts<5 AND created_at>unixepoch()-86400) queued,SUM(sent_at IS NULL AND (attempts>=5 OR created_at<=unixepoch()-86400)) failed FROM mail_queue`),
- q(`SELECT count(*) pending FROM invoices WHERE mode='live' AND state IN ('creating','review')`)
+ q(`SELECT count(*) pending FROM invoices WHERE mode='live' AND state IN ('creating','review')`),
+ q(flow+`SELECT reference,channel,method,t,kind,gross,net,reversal FROM movements WHERE method IN ('manual','paymenku') ORDER BY t DESC,reversal DESC,reference DESC LIMIT 100`,start,start)
  ])
- return json({start,days,...data[0].results[0],series:data[1].results,...data[2].results[0],...data[3].results[0],refundList:data[4].results,top:data[5].results,mail:data[6].results[0],...data[7].results[0],ready:emailReady(env),privateDrive:!!env.DRIVE_SERVICE_ACCOUNT_JSON})
+ return json({start,days,movements:data[8].results,...data[0].results[0],series:data[1].results,...data[2].results[0],...data[3].results[0],refundList:data[4].results,top:data[5].results,mail:data[6].results[0],...data[7].results[0],ready:emailReady(env),privateDrive:!!env.DRIVE_SERVICE_ACCOUNT_JSON})
 }
 function invoice(r){
  const currency=n=>r.method==='credit'?amount(n)+' kredit':idr(n)

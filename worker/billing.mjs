@@ -107,6 +107,11 @@ async function webhook(req,env,mode){
  if(row.trx!==b.trx_id||row.gross!==idr(b.amount)||row.channel!==b.payment_channel)return error('Mismatch',409)
  const status=b.status
  if(!['paid','pending','cancelled','failed','expired','refunded'].includes(status))return error('Status',400)
+ // A verified payment retry may fill a missing fee, never repeat fulfilment.
+ if(status==='paid'&&row.state==='paid'&&row.received==null){
+  const [net,fee]=settlement(b,row.gross)
+  if(net!==null)await env.DB.prepare("UPDATE invoices SET received=?,fee=? WHERE reference=? AND received IS NULL").bind(net,fee,row.reference).run()
+ }
  if(status==='pending'||row.state===status||row.state==='refunded')return reply({ok:true})
  if(row.state==='paid'&&status!=='refunded')return reply({ok:true})
  // An unexpected late settlement requires reconciliation. Never issue twice.

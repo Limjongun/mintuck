@@ -25,6 +25,17 @@ const Ops=(()=>{
   return `<div class="plot">${bars}</div><small class="axis"><span>${fmt(0)}</span><span>Puncak ${rp(Math.max(...buckets))}</span><span>${fmt(r.days-1)}</span></small>
   <details><summary>Rincian per hari aktif</summary>${r.series.map(s=>pair(esc(s.day),rp(s.sales))).join('')||'Belum ada aktivitas.'}</details>`
  }
+ function movements(r){
+  const detail=m=>{
+   const type=m.reversal?'Refund':m.kind==='topup'?'Isi ulang':'Produk'
+   const sign=m.reversal?'−':''
+   const fee=m.net==null?'Menunggu':rp(m.gross-m.net)
+   return `<div class="row"><div class="name"><strong>${type} · ${esc(m.channel.toUpperCase())}</strong>
+    <small>${time(m.t)} · ${esc(m.reference)}</small><small>Bruto ${sign}${rp(m.gross)} · ${m.reversal?'Biaya awal':'Biaya'} ${fee}</small></div>
+    <b>${m.net==null?'Menunggu':sign+rp(m.net)}<small>Bersih</small></b>${invoice(m.reference)}</div>`
+  }
+  return '<section class="ops-block"><details class="cash-list"><summary>Rincian penerimaan per transaksi</summary><small>Maksimal 100 mutasi terakhir pada periode ini. Belanja dengan saldo kredit tidak menambah uang masuk.</small>'+(r.movements.map(detail).join('')||empty('Belum ada penerimaan.','Wallet'))+'</details></section>'
+ }
  let period=30
  async function overview(el){
   const r=await api('admin/report?days='+period)
@@ -44,6 +55,7 @@ const Ops=(()=>{
    ${block('Produk terlaris',r.top.map(p=>pair(esc(p.name)+' · '+n(p.quantity)+'×',rp(p.sales))).join('')||empty('Belum ada penjualan.','ShoppingBag'))}
    ${block('Operasional',pair('Pesanan manual menunggu',n(db.stats.pending))+pair('Tagihan perlu diperiksa',n(r.pending))+pair('Saldo negatif',n(r.debt))+pair('Email Resend',status(r.ready?'Dikonfigurasi':'Belum disetel',r.ready))+pair('Drive privat',status(r.privateDrive?'Dikonfigurasi':'Belum disetel',r.privateDrive))+'<small>Email diterima penyedia '+n(r.mail.sent)+' · Antre '+n(r.mail.queued)+' · Gagal '+n(r.mail.failed)+'</small>')}
    </div>
+   ${movements(r)}
    ${block('Pengembalian dana',r.refundList.map(p=>`<div class="row"><div class="name"><strong>${esc(p.email)}</strong><small>${time(p.refunded)} · ${esc(p.reference)}</small></div>${rp(p.gross)}${invoice(p.reference)}</div>`).join('')||empty('Tidak ada refund pada periode ini.','RotateCcw'))}
    <div class="section-title"><h2>Produk terbaru</h2><a href="#products">Kelola ${n(db.products.length)} produk →</a></div><section>${db.products.slice(0,5).map(p=>row(p,'products')).join('')||empty('Belum ada produk.','Package')}</section>`
   el.querySelector('select').onchange=e=>{period=+e.target.value;overview(el).catch(error)}
