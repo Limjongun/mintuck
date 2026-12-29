@@ -13,16 +13,30 @@ function shopDetail(p){
  show(p.name,'<div class="viewer live-view">'+publicThumb(p)+'</div><div class="slot-info"><div class="flex"><span class="slot-category">'+esc(p.cat)+'</span>'+
  round('Bookmark','save:'+p.id,saved?'Hapus dari koleksi':'Simpan ke koleksi',saved?'saved':'')+'</div>'+
  '<div class="slot-price">'+money(p.price)+'</div><div class="slot-meta"><span>Format</span><b>'+esc(p.format)+'</b><span>Lisensi</span><b>'+esc(p.license)+'</b></div>'+
- '<p class="live-desc">'+esc(p.description)+'</p><p class="slot-warning">'+(p.price?'Akses Google Drive diberikan setelah admin menyetujui pesanan.':'Ambil gratis dengan akun Google untuk mendapatkan tautan Drive.')+'</p>'+
+ '<p class="live-desc">'+esc(p.description)+'</p><p class="slot-warning">'+(p.price?'Tautan Google Drive tersedia di koleksi setelah pesanan disetujui.':'Ambil gratis dengan akun Google untuk mendapatkan tautan Drive.')+'</p>'+
  (googleUser?button(p.price?'Tinjau pesanan':'Ambil gratis','checkout:'+p.id,'green')+
   button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):
   '<a class="action green" href="/api/auth/google?next=product&product='+p.pid+'">Masuk dengan Google</a>')+
  '<button class="slot-return" data-action="open:'+p.parent.id+'">Lihat '+esc(p.parent.name)+icon('ArrowRight')+'</button></div>')
  modal.classList.add('slot-preview')
 }
-function shopReview(items,direct){
+async function shopReview(items,direct){
  if(!googleUser)return show('Masuk dahulu','<a class="action green" href="/api/auth/google">Masuk dengan Google</a>')
  const total=items.reduce((a,p)=>a+p.price,0)
+ if(total){
+  pending=null
+  const owner=googleUser.id
+  const rows=items.map(p=>'<div class="flex"><b>'+esc(p.name)+'</b>'+money(p.price)+'</div>').join('')
+  show('Tinjau pesanan',rows+'<div class="flex total"><span>Total</span>'+money(total)+'</div><div id="pay-options">Memuat pilihan pembayaran…</div>',direct?'open:'+items[0].id:'bag')
+  const el=document.querySelector('#pay-options')
+  let d
+  try{d=await Billing.api()}catch(e){el.textContent=e.message;return}
+  if(!el.isConnected||owner!==googleUser?.id)return
+  if(d.mode!=='off')return Billing.checkout(el,d,{amount:total,items:items.map(p=>({id:p.pid,price:p.price,revision:p.revision})),done(){
+   if(owner!==googleUser?.id)return
+   state.bag=state.bag.filter(id=>!items.some(p=>p.id===id));save();render()
+  }})
+ }
  pending={items,userId:googleUser.id}
  show('Tinjau pesanan',items.map(p=>'<div class="flex"><b>'+esc(p.name)+'</b>'+money(p.price)+'</div>').join('')+
  '<div class="flex total"><span>Total</span>'+money(total)+'</div><p>'+(total?'Tidak ada pemotongan saldo otomatis. Admin meninjau pesanan berbayar. ':'')+'Tautan Google Drive untuk produk yang disetujui tersedia di Koleksi saya.</p>'+

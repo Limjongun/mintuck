@@ -1,3 +1,4 @@
+import {billing,billingMode} from './billing.mjs'
 import {storeApi} from './store.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
 
@@ -101,12 +102,15 @@ export function makeWorker(keys=googleKeys,send=fetch){
     const logout = path==='/api/auth/logout'
     if(path.startsWith('/api/auth/')&&req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
     try{
+      if(path==='/api/paymenku/webhook')return billing(req,env,null,send)
       const token = readCookie(req,SESSION)
       if(!path.startsWith('/api/auth/')||path==='/api/auth/session'){
         if(path==='/api/catalog'||path.startsWith('/api/cover/'))return storeApi(req,url,env.DB,null)
         const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
           .bind(await hash(token),now()).first() : null
-        return path==='/api/auth/session'?json({user}):storeApi(req,url,env.DB,user)
+        if(path==='/api/billing'||path.startsWith('/api/billing/'))return billing(req,env,user,send)
+        const automatic=billingMode(env)==='live'||(billingMode(env)==='sandbox'&&user?.role==='admin')
+        return path==='/api/auth/session'?json({user}):storeApi(req,url,env.DB,user,automatic)
       }
       if(logout){
         if(req.headers.get('Origin')!==env.APP_ORIGIN) return json({error:'origin'},403)

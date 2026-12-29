@@ -19,7 +19,7 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 2. Pilih gambar sampul publik opsional. Browser mengompres gambar sebagai JPEG hingga 800 piksel sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
 3. Tempel tautan berbagi file atau folder dari drive.google.com. Tautan tersimpan di D1. File produk tetap di Drive milik pengelola.
 4. Pilih Terbit lalu Simpan. Draf tidak tampil di katalog dan menonaktifkan unduhan. Arsip menyembunyikan produk sambil mempertahankan akses pesanan yang sudah disetujui. Produk yang pernah dipesan tidak bisa dihapus.
-5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Untuk harga di atas nol, periksa pembayaran secara manual, beri akses Drive kepada email pemesan bila dibatasi, kemudian setujui pesanan di Admin. Tidak ada penagihan otomatis atau pengiriman email.
+5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Saat Paymenku nonaktif, periksa pembayaran secara manual dan setujui pesanan di Admin. Saat live, pembelian otomatis memakai Paymenku atau saldo kredit. Izin file Drive terbatas tetap harus diberikan kepada email pembeli. Lihat [arsitektur dan aktivasi pembayaran](PAYMENKU.md).
 
 ### Pengiriman dan pencabutan
 
@@ -82,7 +82,7 @@ Tes tambahan ini menjalankan Worker dengan tanggal kompatibilitas dari wrangler.
 
 ```sh
 npm install --no-save --package-lock=false miniflare@5.20261217.1 esbuild@0.28.2
-node --test tests/worker-auth.cjs
+node --test tests/worker-auth.cjs tests/billing.cjs
 ```
 
 ## Cloudflare Workers
@@ -101,7 +101,7 @@ Untuk rilis berikutnya, bersihkan berkas uji dari dist, pastikan Wrangler sudah 
 npm ci
 node --test tests/auth.mjs
 npx wrangler d1 migrations apply minttuck-auth --remote
-npx wrangler deploy
+npx wrangler deploy --keep-vars
 ```
 
 Pembaruan GitHub dan deployment Workers berjalan terpisah. Tes autentikasi, produk, dan pemeriksaan hak akses memakai kunci sementara, respons Google simulasi dan SQLite di memori. Untuk uji lengkap, gunakan akun Google melalui halaman masuk produksi.

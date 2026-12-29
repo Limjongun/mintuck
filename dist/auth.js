@@ -19,6 +19,13 @@ function setUser(user){
  if(changed){
   if(modal.open)modal.close()
   state=loadState()
+  if(user&&state.bag.some(id=>String(id).startsWith('real-'))){
+   fetch('/api/library',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
+    if(!data||googleUser?.id!==user.id)return
+    const owned=new Set(data.orders.filter(o=>o.status==='approved').map(o=>'real-'+o.product_id))
+    state.bag=state.bag.filter(id=>!owned.has(id));save();render()
+   }).catch(()=>{})
+  }
   render()
  }
  displayAccount()
@@ -218,8 +225,8 @@ document.addEventListener('click',e=>{
  case 'send':if(Date.now()>=cooldown){issue();routeAuth();notify('Kode demo baru siap digunakan.')}break
  case 'start':finish(flow.name,false);break
  case 'logout':signOut(b);break
- case 'terms':show('Ketentuan','<p>Masuk dengan Google akan membuat akun saat pertama kali digunakan. Pendaftaran email, pembayaran dan paket masih berupa simulasi.</p><p>Gunakan hanya berkas yang berhak kamu proses. Simpan hasil sebelum menutup alat.</p>'+button('Kembali','close'));break
- case 'privacy':show('Privasi','<p>Saat kamu masuk melalui Google, MintTuck menyimpan ID Google, nama, email terverifikasi, dan waktu masuk di Cloudflare D1. Cookie sesi berlaku tujuh hari atau sampai kamu keluar.</p><p>Koleksi, catatan kas, riwayat dan transaksi contoh tetap tersimpan secara lokal setelah keluar. Hapus data situs untuk membersihkannya dari perangkat. Form email hanya untuk demo. Gunakan data fiktif.</p>'+button('Kembali','close'));break
+ case 'terms':show('Ketentuan','<p>Masuk dengan Google akan membuat akun saat pertama kali digunakan. Pendaftaran email, kartu contoh dan paket alat hanya simulasi. Produk terbit dapat ditagihkan melalui Paymenku saat aktif. Kredit hanya dapat dipakai di MintTuck dan tidak dapat diuangkan.</p><p>Gunakan hanya berkas yang berhak kamu proses. Simpan hasil sebelum menutup alat.</p>'+button('Kembali','close'));break
+ case 'privacy':show('Privasi','<p>Saat kamu masuk melalui Google, MintTuck menyimpan ID Google, nama, email terverifikasi, dan waktu masuk di Cloudflare D1. Cookie sesi berlaku tujuh hari atau sampai kamu keluar.</p><p>Pesanan, akses produk, tagihan dan mutasi kredit tersimpan di server. Saat membuat tagihan Paymenku, kami mengirim nama, email, kanal, nominal dan referensi transaksi ke Paymenku.</p><p>Bookmark, catatan kas dan transaksi contoh tetap tersimpan secara lokal setelah keluar. Hapus data situs untuk membersihkannya dari perangkat. Form email hanya untuk demo. Gunakan data fiktif.</p>'+button('Kembali','close'));break
  case 'help':show('Bantuan akun','<p>Pilih <b>Lanjutkan dengan Google</b> untuk membuat akun atau masuk. Untuk keluar, pilih inisial di kanan atas toko lalu Keluar.</p><p>Untuk mencoba demo email, pilih Isi data contoh. Kode verifikasi akan tampil di layar.</p>'+button('Kembali','close'));break
 
  }

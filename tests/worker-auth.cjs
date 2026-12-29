@@ -33,6 +33,7 @@ test('Google callback, session and logout on workerd', async()=>{
   try{
   const db=await mf.getD1Database('DB')
   for(const stmt of ['0001_google','0002_catalog'].map(f=>readFileSync('migrations/'+f+'.sql','utf8')).join('\n').split(';').filter(v=>v.trim()))await db.prepare(stmt).run()
+  for(const stmt of readFileSync('migrations/0003_payments.sql','utf8').split(/(?=^(?:CREATE|ALTER) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
   const call=(p,c='',method='GET')=>mf.dispatchFetch(origin+'/api/auth/'+p,{redirect:'manual',method,headers:{Cookie:c,Origin:origin}})
   const login=await call('google')
   params=new URL(login.headers.get('location')).searchParams

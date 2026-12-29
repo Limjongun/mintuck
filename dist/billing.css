@@ -1,0 +1,28 @@
+.billing{min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+.billing h2,.billing h3{font-size:1.2rem;letter-spacing:-.035em;margin:26px 0 12px}
+.billing p{margin:8px 0 14px}
+.billing small{display:block;color:#615f79;font-size:.82rem;margin:4px 0}
+.billing [role=alert]{color:#9b371a}
+.bill-hero{padding:clamp(20px,4vw,36px);background:radial-gradient(ellipse at top right,#7153cc,transparent 65%),#191727;border-radius:24px;color:white}
+.bill-hero b{color:#dcff42;font-size:clamp(28px,5vw,46px);display:block;letter-spacing:-.045em;line-height:1.2;margin:6px 0}
+.bill-hero p{color:#edebff;margin-bottom:8px}
+.bill-hero code{user-select:all;color:#dcff42}
+.bill-packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.bill-packs button{background:white;display:flex;flex-direction:column;align-items:flex-start;color:#564088;border-radius:20px;border:1px solid #ddd9ee;padding:20px;gap:5px}
+.bill-packs button:disabled{opacity:1;cursor:default;box-shadow:none;transform:none}
+.bill-packs button:enabled:is(:focus,:hover){border-color:#6543d3;background:#f9f7ff}
+.bill-packs b{font-size:1.2rem;letter-spacing:-.03em;color:#171426}
+.bill-packs span{background:#efebff;border-radius:10px;padding:4px 9px;font-size:13px}
+.bill-packs button:last-child span{background:#dbff4a;color:#25270d}
+.bill-list,#topup:not(:empty){background:white;padding:14px 22px;border-radius:20px;margin-top:14px}
+.bill-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0}
+.bill-row+.bill-row{border-top:1px solid #e8e6f3}
+.bill-row>*{min-width:0}
+.bill-row>*:last-child{text-align:right;flex-shrink:0;max-width:46%}
+.billing .bill-paid{color:#116947;font-weight:bold}
+.billing .bill-review,.billing .bill-failed{color:#9b371a}
+.billing .bill-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;margin:6px 0;border:0;border-radius:24px;font:inherit;font-weight:bold;background:#dcff42;color:#161525;text-decoration:none;cursor:pointer}
+.billing .bill-btn:disabled{opacity:.5}
+.billing .bill-link{color:#5836bd;font-weight:bold;text-decoration:underline}
+.billing select{display:block;max-width:100%;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid #cecadf;font:inherit;background:#faf9ff;color:#161525}
+@media(max-width:700px){.bill-packs{grid-template-columns:1fr;gap:8px}.bill-packs button{display:grid;text-align:left;grid-template-columns:1fr auto;padding:14px;justify-content:stretch}.bill-packs span{grid-column:2;grid-row:1 / span 2;align-self:center}.bill-packs b{font-size:1rem}.bill-row{display:block}.bill-row>*:last-child{text-align:left;max-width:none;margin-top:10px}.bill-list{padding:8px 16px}}

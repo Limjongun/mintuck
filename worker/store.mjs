@@ -41,7 +41,7 @@ function imageData(s){
 const columns='id,subcategory_id,name,description,format,price,license,status,position,revision,updated_at,thumbnail IS NOT NULL AS has_image'
 const tables=['categories','subcategories','products']
 const stamp=()=>Math.floor(Date.now()/1000)
-export async function storeApi(req,url,db,user){
+export async function storeApi(req,url,db,user,automatic=false){
  const path=url.pathname, method=req.method, admin=path.startsWith('/api/admin/')
  const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s)
  const rows=async(s,...args)=>(await sql(s,...args).all()).results
@@ -92,12 +92,14 @@ export async function storeApi(req,url,db,user){
    // Only a public, zero-price listing may grant access automatically.
    // Retries do not replace pending or previously approved orders.
    const id=num(b.product_id)
+   if(automatic&&b.price!==0)return fail('Gunakan checkout Paymenku atau kredit.',409)
    const row=await sql(`INSERT INTO orders(user_id,product_id,price,status,created_at,updated_at)
     SELECT ?,id,price,CASE WHEN price=0 THEN 'approved' ELSE 'pending' END,?,? FROM products
     WHERE id=? AND status='published' AND price=? AND revision=?
+    AND NOT EXISTS (SELECT 1 FROM invoice_items WHERE product_id=products.id AND user_id=? AND mode='live' AND reserved=1)
     ON CONFLICT(user_id,product_id) DO UPDATE SET price=excluded.price,status=excluded.status,created_at=excluded.created_at,updated_at=excluded.updated_at,decided_by=NULL
     WHERE orders.status='rejected' RETURNING id,status`,
-    user.id,now,now,id,num(b.price,0),num(b.revision)).first()
+    user.id,now,now,id,num(b.price,0),num(b.revision),user.id).first()
    if(row)return reply(row,201)
    const prev=await sql('SELECT id,status FROM orders WHERE user_id=? AND product_id=?',user.id,id).first()
    if(prev&&['approved','pending'].includes(prev.status))return reply(prev)

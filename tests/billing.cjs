@@ -1,0 +1,106 @@
+// Node 24, Miniflare and esbuild. Every outbound request is intercepted.
+const {Miniflare,convertV4MiniflareOptions,Response:MFResponse}=require('miniflare')
+const {buildSync}=require('esbuild')
+const {test}=require('node:test')
+const {readFileSync}=require('fs')
+const {createHash,createHmac,randomUUID}=require('crypto')
+const assert=require('node:assert/strict')
+const origin='https://minttuck.test',secret='test-only'
+const script=buildSync({entryPoints:['worker/index.mjs'],bundle:true,format:'esm',write:false}).outputFiles[0].text
+for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async t=>{
+ const sandbox=mode==='sandbox',key=sandbox?'sk_test_fake':'sk_live_fake'
+ const calls=new Map()
+ const worker={name:'test',modules:true,compatibilityDate:'2026-01-01',script,
+  bindings:{APP_ORIGIN:origin,PAYMENKU_MODE:mode,PAYMENKU_API_KEY:key,PAYMENKU_WEBHOOK_SECRET:secret},d1Databases:['DB'],
+  outboundService:async req=>{
+   assert.equal(req.headers.get('Authorization'),'Bearer '+key)
+   if(req.url==='https://paymenku.com/api/v1/payment-channels')return MFResponse.json({status:'success',data:[{code:'qris',name:'QRIS',min_amount:1000,max_amount:10000000}]})
+   assert.equal(req.url,'https://paymenku.com/api/v1/transaction/create')
+   const b=await req.json(),id=b.reference_id
+   assert.equal(req.headers.get('Idempotency-Key'),id)
+   assert.equal(b.return_url,origin+'/dashboard/#credit')
+   assert.equal(b.channel_code,'qris')
+   const trx_id=calls.get(id)?.trx_id||(sandbox?'SBOX':'IDP')+(calls.size+1)
+   const data={trx_id,reference_id:id,status:'pending',amount:(b.amount+305)+'.00',pay_url:'https://paymenku.com/pay/'+trx_id}
+   calls.set(id,data)
+   return MFResponse.json({status:'success',data})
+  }}
+ const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker]}))
+ t.after(()=>mf.dispose())
+ const db=await mf.getD1Database('DB')
+ for(const file of ['0001_google','0002_catalog','0003_payments']){
+  const parts=readFileSync('migrations/'+file+'.sql','utf8').split(file==='0003_payments'?/(?=^(?:CREATE|ALTER) )/m:';')
+  for(const stmt of parts.filter(v=>v.trim()))await db.prepare(stmt).run()
+ }
+ for(const user of ['admin','user']){
+  await db.prepare('INSERT INTO users VALUES(?,?,?,?,1,1,?)').bind(user,user,user+'@example.org',user,user).run()
+  await db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(createHash('sha256').update(user).digest('base64url'),user,Math.floor(Date.now()/1000)+600).run()
+ }
+ for(let i=1;i<=6;i++)await db.prepare("INSERT INTO products(subcategory_id,name,description,format,price,license,status,position,drive_url,updated_at) VALUES(40,?,'test','SVG',?,'test','published',?,'https://drive.google.com/file/d/example/view',1)").bind('Kaos '+i,i===6?0:6000,i).run()
+ const call=async(path='billing',body,user='admin',headers={})=>{
+  const r=await mf.dispatchFetch(origin+'/api/'+path,{method:body?'POST':'GET',headers:{Origin:origin,Cookie:'__Host-mt_session='+user,'Content-Type':'application/json',...headers},body:body&&JSON.stringify(body)})
+  return {status:r.status,...await r.json()}
+ }
+ const checkout=(b,user)=>call('billing/checkout',{mode,method:'paymenku',channel:'qris',key:randomUUID(),...b},user)
+ const notify=(p,overrides={},sign=secret,age=0)=>{
+  const b={...calls.get(p.reference),event:'payment.status_updated',status:'paid',payment_channel:'qris',is_sandbox:sandbox,...overrides}
+  const ts=String(Math.floor(Date.now()/1000)-age)
+  return call('paymenku/webhook',b,'',{'X-PaymenKu-Timestamp':ts,'X-PaymenKu-Signature':createHmac('sha256',sign).update(ts+'.'+JSON.stringify(b)).digest('hex')})
+ }
+ const items=(...ids)=>ids.map(id=>({id,price:6000,revision:1}))
+ const spend=(...ids)=>checkout({method:'credit',items:items(...ids)})
+ assert.equal((await call('billing',undefined,'')).status,401)
+ assert.equal((await call('billing/admin',undefined,'user')).status,403)
+ assert.equal((await call('billing/admin')).mode,mode)
+ assert.equal((await call('orders',{product_id:6,price:0,revision:1})).status,'approved')
+ if(mode==='off'){
+  assert.equal((await checkout({pack:'mini'})).status,503)
+  assert.equal((await call('orders',{product_id:1,price:6000,revision:1})).status,'pending')
+  return
+ }
+ if(sandbox)assert.equal((await checkout({pack:'mini'},'user')).status,503)
+ assert.equal((await call('orders',{product_id:1,price:6000,revision:1})).status,409)
+ assert.equal((await checkout({items:[{id:1,price:5,revision:1}]})).status,409)
+ assert.equal((await spend(1)).status,409)
+ assert.equal((await call()).bills.length,0)
+ const order={pack:'mini',key:randomUUID()}
+ const top=await checkout(order)
+ assert.equal(top.state,'pending',JSON.stringify(top))
+ assert.equal(top.gross,10305)
+ assert.equal((await checkout(order)).reference,top.reference)
+ assert.equal((await checkout({...order,pack:'max'})).status,409)
+ assert.equal(calls.size,1)
+ assert.equal((await notify(top,{},'bad')).status,401)
+ assert.equal((await notify(top,{},secret,600)).status,401)
+ assert.equal((await notify(top,{is_sandbox:!sandbox})).status,400)
+ assert.equal((await notify(top,{amount:10000})).status,409)
+ assert.equal((await notify(top,{trx_id:'other'})).status,409)
+ assert.equal((await call()).balance,0)
+ assert.equal((await notify(top)).status,200)
+ assert.equal((await notify(top)).status,200)
+ assert.equal((await call()).balance,11000)
+ const race=await Promise.all([spend(1),spend(2)])
+ assert.equal(race.filter(x=>x.state==='paid').length,1,JSON.stringify(race))
+ assert.equal((await call()).balance,5000)
+ assert.equal((await call('library')).orders.length,sandbox?1:2)
+ const p=await checkout({items:items(3,4)})
+ assert.equal((await checkout({items:items(3)})).status,409)
+ assert.equal((await notify(p)).status,200)
+ assert.equal((await notify(p)).status,200)
+ assert.equal((await call('library')).orders.length,sandbox?1:4)
+ assert.equal((await notify(p,{status:'refunded'})).status,200)
+ assert.equal((await call('library')).orders.filter(o=>o.status==='revoked').length,sandbox?0:2)
+ assert.equal((await notify(top,{status:'refunded'})).status,200)
+ assert.equal((await notify(top,{status:'refunded'})).status,200)
+ assert.equal((await call()).balance,-6000)
+ assert.equal((await call()).ledger.length,3)
+ const exp=await checkout({items:items(5)})
+ assert.equal((await notify(exp,{status:'expired'})).status,200)
+ const changed=await checkout({items:items(5)})
+ assert.equal(changed.state,'pending')
+ await db.prepare("UPDATE products SET revision=2 WHERE id=5").run()
+ assert.equal((await notify(changed)).status,200)
+ assert.equal((await call()).bills.find(x=>x.reference===changed.reference).state,'review')
+ assert.equal((await notify(exp)).status,200)
+ assert.equal((await call()).bills.find(x=>x.reference===exp.reference).state,'review')
+})

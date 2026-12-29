@@ -1,9 +1,9 @@
 const $=s=>document.querySelector(s), panel=$('#panel'), nav=$('#nav'), edit=$('#edit')
 const admin=location.pathname.startsWith('/admin')
-const labels={overview:'Ringkasan',products:'Produk',categories:'Kategori',subcategories:'Subkategori',orders:'Pesanan',library:'Koleksi saya',history:'Riwayat pesanan'}
+const labels={credit:'Kredit & transaksi',payments:'Pembayaran',overview:'Ringkasan',products:'Produk',categories:'Kategori',subcategories:'Subkategori',orders:'Pesanan',library:'Koleksi saya',history:'Riwayat pesanan'}
 const terms={categories:'kategori',subcategories:'subkategori',products:'produk'}
 const statusNames={draft:'Draf',published:'Terbit',archived:'Arsip',pending:'Menunggu',approved:'Disetujui',rejected:'Ditolak',revoked:'Dicabut'}
-const menus=admin?{overview:'LayoutGrid',products:'Package',categories:'Layers',subcategories:'Grid2X2',orders:'ShoppingBag'}:{library:'FolderOpen',history:'History'}
+const menus=admin?{overview:'LayoutGrid',products:'Package',categories:'Layers',subcategories:'Grid2X2',orders:'ShoppingBag',payments:'Wallet'}:{library:'FolderOpen',history:'History',credit:'Wallet'}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>'
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
@@ -51,6 +51,10 @@ function draw(){
  '<small>'+esc(me.email)+'</small>'
  const add=admin&&(terms[tab]||tab==='overview')
  panel.innerHTML=`<div class="heading"><div><div class="eyebrow">${admin?'MintTuck / Admin':'MintTuck / Akun'}</div><h1>${labels[tab]}</h1></div>${add?`<button class="btn primary" data-add>${ico('Plus')}Tambah ${terms[tab]||'produk'}</button>`:`<button id="reload">${ico('RefreshCw')}Perbarui</button>`}</div>`
+ if(tab==='credit'||tab==='payments'){
+  panel.insertAdjacentHTML('beforeend','<div id="billing"></div>')
+  return Billing.dashboard($('#billing'),admin)
+ }
  if(!admin)return library()
  if(tab==='overview'){
   const st=db.stats
