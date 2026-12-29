@@ -75,11 +75,18 @@ test('Google callback, session and logout on workerd', async()=>{
   assert.ok(!JSON.stringify(catalog).includes('LocalExampleABC'))
   const access='download/'+id
   assert.equal((await send(access,'')).status,401)
+  const signIn=await mf.dispatchFetch(origin+'/api/'+access,{redirect:'manual',headers:{Accept:'text/html'}})
+  assert.equal(signIn.status,302)
+  assert.equal(signIn.headers.get('location'),'/dashboard/?file='+id)
   assert.equal((await send(access)).status,403)
   const order={product_id:id,price:3000,revision:2,status:'approved',role:'admin'}
   assert.equal((await send('orders',session,'POST',{...order,price:0})).status,409)
   const result=await (await send('orders',session,'POST',order)).json()
   assert.equal(result.status,'pending')
+  const waiting=await (await send('library?history=1')).json()
+  assert.equal(waiting.orders[0].download_url,null)
+  assert.equal(waiting.history[0].method,'manual')
+  assert.equal(waiting.history[0].state,'pending')
   assert.equal((await send(access)).status,403)
   assert.equal((await (await send('orders',session,'POST',order)).json()).id,result.id)
   const approval={...(await (await send('admin/store',admin)).json()).orders[0],status:'approved'}
@@ -91,6 +98,8 @@ test('Google callback, session and logout on workerd', async()=>{
   assert.equal((await send(access,admin)).status,403)
   const library=await (await send('library')).json()
   assert.equal(library.orders[0].status,'approved')
+  assert.equal(library.orders[0].download_url,'/api/'+access)
+  assert.equal((await (await send('library?history=1',admin)).json()).history.length,0)
   assert.ok(!JSON.stringify(library).includes('LocalExampleABC'))
   assert.equal((await change('products',{id,revision:2},'DELETE')).status,409)
   assert.equal((await change('orders',{...library.orders[0],status:'revoked'},'PUT')).status,200)

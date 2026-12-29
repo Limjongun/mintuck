@@ -109,3 +109,54 @@ label{display:grid;gap:6px;font-weight:bold;font-size:.91rem;min-width:0}
  .preview{width:85px}
  .pair{gap:9px}
 }
+
+/* Account downloads and receipts */
+.account-summary,.account-summary a,.file-note,.file-actions,.file-name,.owned-file,.receipt-head,.receipt-end,.receipt-item{display:flex;align-items:center;gap:12px}
+.account-summary,.owned-file,.receipt-head,.receipt-end,.receipt-item{justify-content:space-between}
+.account-summary{flex-wrap:wrap;margin:-8px 0 12px}
+.account-summary p{margin:0;color:var(--muted)}
+.account-summary a,.file-note{font-weight:bold;color:#5535bd;gap:6px}
+.file-note{padding:14px 17px;border-radius:16px;background:#eae5ff;margin:14px 0}
+#purchases{display:grid;gap:14px;margin-top:6px}
+.owned-file,.purchase{background:white;box-shadow:0 3px 10px #28244a06}
+.owned-file{padding:22px;gap:22px}
+.selected-file{outline:2px solid var(--purple)}
+.file-name{flex:1;min-width:0}
+.file-name>div,.receipt-head>div{min-width:0}
+.file-name strong{display:block;letter-spacing:-.025em;font-size:1.06rem}
+.file-detail{font-size:.89rem}
+.file-actions{gap:8px;flex-wrap:wrap}
+.file-actions>*{min-height:44px;white-space:nowrap}
+.file-actions button{background:#f0edf9;color:#5135a8}
+.receipt-head,.receipt-end{padding:13px 0;flex-wrap:wrap}
+.receipt-head{border-bottom:1px solid var(--edge)}
+.receipt-head small{font-size:.79rem}
+.receipt-end{border-top:1px solid var(--edge)}
+.receipt-end b{margin-left:8px;font-size:1.06rem}
+.receipt-item{padding:16px 0}
+.receipt-item+.receipt-item{border-top:1px solid var(--edge)}
+.browse{margin-top:20px}
+#more-orders{justify-self:center}
+@media(max-width:780px){
+ .account-summary{gap:10px;margin:0 0 8px}
+ .owned-file,.receipt-item{align-items:stretch;flex-direction:column;gap:14px}
+ .owned-file{padding:18px}
+ .file-detail{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:.82rem}
+ .file-detail small{margin:0}
+ .file-actions>*{flex:1;padding:10px 9px}
+ .receipt-head{gap:9px}
+ .receipt-head small{font-size:.73rem}
+ .receipt-end .btn{min-height:44px}
+ .file-name .cover{width:46px;height:46px}
+}
+
+.compact-label{display:none}
+@media(max-width:720px){
+ nav.buyer-nav{gap:3px}
+ .buyer-nav a{flex:1;flex-direction:column;padding:9px 2px;gap:4px;font-size:.8rem}
+ .buyer-nav .wide-label,.account-summary a{display:none}
+ .buyer-nav .compact-label{display:block}
+ .buyer-nav+main .heading h1{font-size:clamp(1.35rem,6vw,1.78rem)}
+ .buyer-nav+main #reload{padding:8px 10px;font-size:.78rem;gap:4px}
+ .buyer-nav+main .controls select{font-size:.82rem}
+}

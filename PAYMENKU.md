@@ -25,7 +25,7 @@ Penghematan dihitung dengan rumus `1 − harga paket / jumlah kredit` jika selur
 
 ## Aktivasi oleh pemilik
 
-1. Masuk ke dashboard merchant Paymenku dan gunakan kunci sandbox. Atur callback merchant ke `https://minttuck.ekoalem55.workers.dev/api/paymenku/webhook`. Worker mengirim alamat kembali `https://minttuck.ekoalem55.workers.dev/dashboard/#credit` saat membuat transaksi.
+1. Masuk ke dashboard merchant Paymenku dan gunakan kunci sandbox. Atur callback merchant ke `https://minttuck.ekoalem55.workers.dev/api/paymenku/webhook`. Pembayaran produk live kembali ke [Riwayat pesanan](https://minttuck.ekoalem55.workers.dev/dashboard/#history). Isi ulang dan sandbox kembali ke [Kredit & transaksi](https://minttuck.ekoalem55.workers.dev/dashboard/#credit).
 2. Di Cloudflare Workers & Pages → minttuck → Settings → Variables and Secrets, pasang dua Secret dan satu variabel teks di bawah. Jangan simpan nilainya di Git atau kirim dalam percakapan.
 3. Simpan dan terapkan perubahan. Buka [Admin → Pembayaran](https://minttuck.ekoalem55.workers.dev/admin/#payments) dengan akun Google admin. Periksa mode dan indikator konfigurasi. Indikator menandakan nilai tersimpan, validitas kunci baru diketahui dari panggilan API.
 4. Dari [Kredit & transaksi](https://minttuck.ekoalem55.workers.dev/dashboard/#credit), buat tagihan Mini. Periksa nominal dan kanal. Buka simulasi Paymenku dan tandai lunas. Setelah webhook diterima, klik Perbarui. Pastikan saldo uji naik 11.000 tepat sekali. Jika halaman bayar hanya menampilkan instruksi, gunakan simulator merchant. Jangan membayar tagihan sandbox dengan uang asli.
@@ -67,13 +67,14 @@ Diagram menunjukkan transaksi live yang berhasil. [Migrasi D1](migrations/0003_p
 | POST /api/billing/checkout | Memilih paket atau 1–40 produk. Server memeriksa harga, revisi, hak milik dan reservasi |
 | POST /api/billing/resume | Melanjutkan pembuatan tagihan milik akun yang sama dengan referensi lama |
 | POST /api/paymenku/webhook | Memvalidasi tanda tangan dan menerapkan perubahan status |
-| GET /api/download/{id} | Memeriksa sesi dan akses produk sebelum mengarahkan ke Drive |
+| GET /api/library?history=1 | Riwayat akun, termasuk setiap item per pesanan dan tautan unduhan yang dapat diakses |
+| GET /api/download/{id} | Memeriksa sesi dan akses produk sebelum mengarahkan ke Drive atau mengirim CSV |
 
 ## Operasi dan penanganan masalah
 
 - Kunci permintaan terikat pada pengguna, mode dan isi checkout. Worker memakai referensi tagihan sebagai Idempotency-Key ke Paymenku. Jika koneksi putus saat pembuatan tagihan, lanjutkan tagihan yang sama dari riwayat. Jika respons awal tidak lengkap, Worker meminta status resmi berdasarkan referensi yang sama. Hanya tautan yang cocok dengan tagihan menunggu pembayaran yang dapat dipulihkan. Pengecekan ini tidak melunasi tagihan. Setelah 23 jam, Worker tidak mengirim ulang permintaan pembuatan tagihan.
 - Nominal produk dihitung dari D1 dan nominal paket berasal dari Worker. Halaman bayar menampilkan total respons Paymenku termasuk biaya yang dibebankan kepada pembeli. Redirect kembali ke toko tidak melunasi pesanan.
-- Worker memeriksa HMAC-SHA256 dari timestamp dan badan asli, batas waktu lima menit, mode, referensi, ID transaksi, kanal dan nominal bruto. Perubahan status bersyarat dan indeks unik melindungi mutasi dari pengiriman ulang. Bila webhook tidak masuk, cocokkan referensi dengan merchant dan periksa pengiriman ulang webhook. Tidak ada polling otomatis.
+- Worker memeriksa HMAC-SHA256 dari timestamp dan badan asli, batas waktu lima menit, mode, referensi, ID transaksi, kanal dan nominal bruto. Perubahan status bersyarat dan indeks unik melindungi mutasi dari pengiriman ulang. Bila webhook tidak masuk, cocokkan referensi dengan merchant dan periksa pengiriman ulang webhook. Halaman riwayat memeriksa status lokal hingga tiga kali setelah kembali dari pembayaran tertunda. Pemeriksaan ini tidak memanggil API merchant.
 - Status gagal, batal atau kedaluwarsa melepas reservasi. Pembayaran terlambat dan perubahan produk saat menunggu pembayaran masuk ke `review`. Admin perlu memeriksa transaksi, memulihkan produk atau memproses refund melalui merchant. Hindari mengubah produk dengan tagihan aktif. Belum ada tombol penyelesaian sengketa otomatis.
 - Webhook refund penuh setelah pembayaran produk mencabut akses di MintTuck. Hapus juga izin yang pernah diberikan di Drive. Tautan publik yang sudah disalin tetap dapat dibuka. Refund isi ulang membalik semua kredit termasuk bonus. Jika kredit telah dibelanjakan, saldo dapat negatif dan pengeluaran terblokir sampai cukup. Periksa riwayat pembeli dan akses yang perlu ditinjau. Refund sebagian dan refund mandiri untuk pembelian kredit belum didukung.
 - Sebelum memperluas volume, pantau biaya kanal, jumlah tagihan tertunda, pertumbuhan tabel mutasi, dan waktu baca saldo. Siapkan rekonsiliasi terjadwal dan peringatan transaksi `review` bila diperlukan.

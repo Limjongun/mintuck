@@ -200,7 +200,7 @@ function pay(){
 function collection(){
  const owned=[pack,...catalog].filter(entitled)
  const purchased=[...new Set(state.orders.flatMap(o=>o.ids))].map(get).filter(p=>p?.slot)
- show('Koleksi','<a class="action green" href="/dashboard/">Produk & unduhan Google Drive</a>'+(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+(purchased.length?'<h3>Simulasi produk digital</h3>'+list(purchased):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get).filter(Boolean),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
+ show('Koleksi','<a class="action green" href="/dashboard/">Produk & unduhan saya</a>'+(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+(purchased.length?'<h3>Simulasi produk digital</h3>'+list(purchased):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get).filter(Boolean),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
 }
 function account(){
  const links=googleUser?'<div class="account-row"><a class="action green" href="/dashboard/">Koleksi & pesanan</a><a class="action" href="/dashboard/#credit">Kredit & transaksi</a>'+(googleUser.role==='admin'?'<a class="action" href="/admin/">Kelola toko</a>':'')+'</div>':''

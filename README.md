@@ -21,6 +21,12 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 4. Pilih Terbit lalu Simpan. Draf tidak tampil di katalog dan menonaktifkan unduhan. Arsip menyembunyikan produk sambil mempertahankan akses pesanan yang sudah disetujui. Produk yang pernah dipesan tidak bisa dihapus.
 5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Saat Paymenku nonaktif, periksa pembayaran secara manual dan setujui pesanan di Admin. Saat live, pembelian otomatis memakai Paymenku atau saldo kredit. Izin file Drive terbatas tetap harus diberikan kepada email pembeli. Lihat [arsitektur dan aktivasi pembayaran](PAYMENKU.md).
 
+### Riwayat dan koleksi
+
+[Riwayat pesanan](https://minttuck.ekoalem55.workers.dev/dashboard/#history) mengelompokkan produk berdasarkan nomor transaksi dan menyertakan pembayaran langsung, kredit, pengambilan gratis, pesanan manual serta isi ulang. Filter status dan pencarian juga mencakup pesanan yang belum selesai. Transaksi sandbox dan simulasi lokal tidak masuk ke riwayat pembelian asli.
+
+[Koleksi saya](https://minttuck.ekoalem55.workers.dev/dashboard/) menampilkan setiap produk yang disetujui. Pembeli bisa mencari nama, memilih format, mengunduh atau menyalin tautan MintTuck yang tetap terhubung ke hak akses di D1. Saat dibuka dari perangkat lain, masuk dengan akun Google pembeli agar produk ditampilkan. Tautan mengikuti file terbaru yang ditetapkan admin. Akses yang dicabut atau dikembalikan tidak bisa dipakai untuk mengunduh lagi melalui MintTuck.
+
 ### Pengiriman dan pencabutan
 
 Tombol Google Drive dan Salin tersedia di Koleksi saya setelah pesanan disetujui. Endpoint `/api/download/{id}` memeriksa sesi dan kepemilikan pesanan, lalu mengarahkan pengguna ke Google Drive. Izin Drive tetap dikelola oleh pemilik file. Tautan asli dapat dilihat penerima setelah pengalihan. Untuk membatasi penerusan, gunakan akses Drive terbatas dan bagikan kepada email pemesan. Ketika mencabut akses, perbarui izin Drive juga. Aplikasi tidak memakai Drive API atau mengubah izin di Google.

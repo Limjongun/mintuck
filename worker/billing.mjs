@@ -64,7 +64,7 @@ async function sendBill(env,send,user,p,resume=false){
   if(now()-p.created_at>23*3600)return error('Transaksi perlu diperiksa admin. Jangan membuat pembayaran kedua.',409)
   const res=await gateway(env,send,'/transaction/create',{
    channel_code:p.channel,amount:p.base,reference_id:p.reference,customer_name:user.name,
-   customer_email:user.email,return_url:env.APP_ORIGIN+'/dashboard/#credit'
+   customer_email:user.email,return_url:env.APP_ORIGIN+(p.kind==='product'&&p.mode==='live'?'/dashboard/#history':'/dashboard/#credit')
   }).catch(()=>null)
   link=res?.ok&&paymentLink(p,res.data)
   if(!link){

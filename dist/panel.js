@@ -13,7 +13,9 @@ const byId=(key,id)=>db[key].find(p=>p.id===id)
 const choose=(arr,id)=>arr.map(p=>`<option value="${esc(p.id)}" ${p.id===id?'selected':''}>${esc(p.name)}</option>`).join('')
 const statusOptions=(keys,v)=>choose(keys.map(id=>({id,name:statusNames[id]})),v)
 const pic=(p,publicView=false)=>p.has_image&&(!publicView||p.visible)?`<img class="cover" src="/api/${publicView?'':'admin/'}cover/${p.product_id||p.id}?v=${p.revision||p.updated_at}" alt="">`:'<span class="cover">'+ico('Package')+'</span>'
-let db,me,tab,toast,page=0
+let db,me,tab,toast,page=0,loadId=0,checksLeft=3
+const rawFile=new URLSearchParams(location.search).get('file')
+const fileId=!admin&&/^\d{1,10}$/.test(rawFile)?Number(rawFile):0
 async function api(path,method='GET',body){
  const r=await fetch('/api/'+path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:{},body:body&&JSON.stringify(body)})
  const result=await r.json()
@@ -29,16 +31,20 @@ function notify(t){
 }
 function locked(login){
  edit.close();edit.replaceChildren();nav.hidden=true;db=null
- panel.innerHTML=login?`<section class="welcome"><h1>Masuk ke MintTuck</h1><p>Gunakan akun Google untuk membuka ${admin?'halaman admin':'koleksi dan riwayat pesanan'}.</p><a class="btn" href="/api/auth/google?next=${admin?'admin':'dashboard'}">Lanjutkan dengan Google ${ico('ArrowRight')}</a></section>`:
+ panel.innerHTML=login?`<section class="welcome"><h1>Masuk ke MintTuck</h1><p>Gunakan akun Google untuk membuka ${admin?'halaman admin':'koleksi dan riwayat pesanan'}.</p><a class="btn" href="/api/auth/google?next=${admin?'admin':fileId?'download&product='+fileId:'dashboard'}">Lanjutkan dengan Google ${ico('ArrowRight')}</a></section>`:
  '<section class="welcome"><h1>Khusus admin</h1><p>Akun ini belum memiliki izin mengelola toko.</p><a class="btn" href="/dashboard/">Buka koleksi saya</a></section>'
 }
 async function load(){
+ const request=++loadId
  const {user}=await api('auth/session')
+ if(request!==loadId)return
  if(!user)return locked(true)
  $('#out').hidden=false
  if(admin&&user.role!=='admin')return locked(false)
+ const data=await api(admin?'admin/store':'library?history=1')
+ if(request!==loadId)return
  me=user
- db=await api(admin?'admin/store':'library')
+ db=data
  draw()
 }
 function draw(){
@@ -46,8 +52,9 @@ function draw(){
  tab=Object.hasOwn(menus,location.hash.slice(1))?location.hash.slice(1):Object.keys(menus)[0]
  page=0
  nav.hidden=false
- nav.innerHTML='<div class="eyebrow">'+(admin?'Admin toko':'Akun saya')+'</div>'+Object.entries(menus).map(([k,icon])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${ico(icon)}${labels[k]}</a>`).join('')+
- (admin?'<a href="/dashboard/">'+ico('FolderOpen')+'Koleksi saya</a>':me.role==='admin'?'<a href="/admin/">'+ico('Settings')+'Kelola toko</a>':'')+
+ nav.classList.toggle('buyer-nav',!admin)
+ nav.innerHTML='<div class="eyebrow">'+(admin?'Admin toko':'Akun saya')+'</div>'+Object.entries(menus).map(([k,icon])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${ico(icon)}${admin?labels[k]:'<span class="wide-label">'+labels[k]+'</span><span class="compact-label">'+({history:'Pesanan',credit:'Kredit',library:'Koleksi'})[k]+'</span>'}</a>`).join('')+
+ (admin?'<a href="/dashboard/">'+ico('FolderOpen')+'Koleksi saya</a>':me.role==='admin'?'<a href="/admin/">'+ico('Settings')+'<span class="wide-label">Kelola toko</span><span class="compact-label">Admin</span></a>':'')+
  '<small>'+esc(me.email)+'</small>'
  const add=admin&&(terms[tab]||tab==='overview')
  panel.innerHTML=`<div class="heading"><div><div class="eyebrow">${admin?'MintTuck / Admin':'MintTuck / Akun'}</div><h1>${labels[tab]}</h1></div>${add?`<button class="btn primary" data-add>${ico('Plus')}Tambah ${terms[tab]||'produk'}</button>`:`<button id="reload">${ico('RefreshCw')}Perbarui</button>`}</div>`
@@ -98,11 +105,86 @@ function row(p,key){
  ${order||product?`<b>${money(p.price)}</b>${badge(p.status)}`:'<small>Urutan '+p.position+'</small>'}
  ${action?`<button data-edit="${p.id}" data-key="${key}">${action}</button>`:''}</div>`
 }
+const receiptLabels={creating:'Diproses',pending:'Menunggu pembayaran',review:'Perlu ditinjau',paid:'Lunas',approved:'Disetujui',rejected:'Ditolak',revoked:'Akses dicabut',refunded:'Dana dikembalikan',expired:'Kedaluwarsa',cancelled:'Dibatalkan',failed:'Gagal'}
+const waiting=b=>['creating','pending','review'].includes(b.state)
+const channel=b=>({manual:'Manual',free:'Gratis',credit:'Kredit MintTuck'}[b.method]||String(b.channel||'Paymenku').replaceAll('_',' ').toUpperCase())
+function downloadActions(o){
+ if(!o?.download_url)return ''
+ return `<div class="file-actions"><a class="btn primary" href="${esc(o.download_url)}" target="_blank" rel="noreferrer">${ico('Download')}Unduh</a>
+ <button data-copy="${o.product_id}" aria-label="Salin tautan ${esc(o.name)}">${ico('Copy')}Salin tautan</button></div>`
+}
 function library(){
- const items=db.orders.filter(o=>tab==='history'||o.status==='approved')
- panel.insertAdjacentHTML('beforeend',`<p class="intro">${tab==='library'?'Unduh produk yang sudah kamu miliki.':'Pesanan produk terbit tampil di sini. Simulasi tetap tersimpan di perangkat.'}</p>
- <section>${items.map(o=>`<div class="row library">${pic(o,true)}<div class="name"><strong>${esc(o.name)}</strong><small>${esc(o.format)} · ${esc(o.license)} · ${date(o.created_at)}</small></div>${badge(o.status)}
- ${o.status==='approved'&&!o.unavailable?`<a class="btn primary" href="/api/download/${o.product_id}" target="_blank" rel="noreferrer">${ico('Download')}Unduh</a><button data-copy="${ o.product_id }" aria-label="Salin tautan unduhan">${ico('Copy')}Salin</button>`:o.unavailable?'<small>Belum tersedia</small>':money(o.price)}</div>`).join('')||empty(tab==='library'?'Belum ada produk di koleksi. Cek statusnya di Riwayat pesanan.':'Belum ada pesanan.','FolderOpen')}</section><a class="btn" href="/#produk-digital">Jelajahi produk ${ico('ArrowRight')}</a>`)
+ const history=tab==='history',owned=db.orders.filter(o=>o.status==='approved')
+ const files=new Map(db.orders.map(o=>[o.product_id,o]))
+ const byRef=new Map(db.history.map(b=>[b.reference,b]))
+ const pending=db.history.filter(b=>b.kind==='product'&&waiting(b)).length
+ const focus=!history&&fileId&&files.get(fileId)
+ if(focus)owned.sort((a,b)=>Number(b.product_id===fileId)-Number(a.product_id===fileId))
+ const source=history?db.history:owned
+ // Briefly check for the payment notification when returning from the provider.
+ if(history&&db.history.some(b=>b.state==='pending'&&b.method==='paymenku'&&Date.now()/1000-b.created_at<86400)&&checksLeft>0){
+  const current=loadId
+  setTimeout(()=>{
+   if(current!==loadId||document.hidden||tab!=='history'||$('#find-order')?.value||$('#filter-order')?.value||limit>12)return
+   checksLeft--
+   refresh()
+  },6000)
+ }
+ const ready=owned.filter(o=>o.download_url).length
+ const summary=history?'Semua pesanan dan isi ulang akun ini.':ready+' produk siap diunduh dari akun ini.'
+ const options=history?[['','Semua status'],['done','Selesai'],['wait','Menunggu'],['closed','Ditutup']]:
+   [['','Semua format'],...[...new Set(owned.map(o=>o.format))].map(f=>[f,f])]
+ panel.insertAdjacentHTML('beforeend',`
+  <div class="account-summary"><p>${summary}</p><a href="#${history?'library':'history'}">${ico(history?'FolderOpen':'History')}${history?'Koleksi saya':'Riwayat pesanan'} ${ico('ChevronRight')}</a></div>
+  ${!history&&fileId&&!focus?.download_url?'<p class="file-note">File ini belum tersedia untuk akun yang sedang masuk. Periksa akun Google dan status pesanan.</p>':''}
+  ${!history&&pending?`<a class="file-note" href="#history">${pending} pesanan masih menunggu. Lihat status ${ico('ArrowUpRight')}</a>`:''}
+  ${source.length?`<div class="controls"><input id="find-order" aria-label="Cari" type="search" placeholder="${history?'Cari pesanan':'Cari nama produk'}">
+  <select aria-label="Filter" id="filter-order">${choose(options.map(([id,name])=>({id,name})),'')}</select></div>`:''}
+  <div id="purchases"></div>
+  <a class="btn browse" href="/#produk-digital">Jelajahi produk ${ico('ArrowRight')}</a>`)
+ function product(o){
+  const b=byRef.get(o.source_ref||'MT-'+o.id)
+  return `<section class="owned-file${o.product_id===fileId?' selected-file':''}">
+    <div class="file-name">${pic(o,true)}<div><strong>${esc(o.name)}</strong>
+    <small>${esc(o.format)} · ${esc(o.license)}</small></div></div>
+    <div class="file-detail"><span>${date(b?.created_at||o.created_at)}</span><small>${b?esc(channel(b))+' · ':''}${money(o.price)}</small></div>
+    ${downloadActions(o)||'<small>File belum tersedia</small>'}
+   </section>`
+ }
+ function receipt(b){
+  const total=b.method==='credit'?b.base.toLocaleString('id-ID')+' kredit':money(b.gross??b.base)
+  const label=b.method==='manual'&&b.state==='pending'?'Menunggu admin':receiptLabels[b.state]
+  const rows=b.items.map(i=>{
+   const o=files.get(i.product_id)
+   const matched=o&&(o.source_ref||'MT-'+o.id)===b.reference
+   const action=matched&&o.status==='approved'?(downloadActions(o)||'<small>File belum tersedia</small>'):
+    matched&&o.status==='revoked'?'<small>Akses dicabut</small>':''
+   return `<div class="receipt-item"><div class="file-name">${o?pic(o,true):'<span class="cover">'+ico('Package')+'</span>'}
+    <div><strong>${esc(i.name)}</strong><small>${money(i.price)}${matched?' · '+esc(o.format):''}</small></div></div>${action}</div>`
+  }).join('')
+  return `<section class="purchase"><div class="receipt-head">
+    <div><b>${date(b.created_at)} · ${esc(channel(b))}</b><small>${esc(b.reference)}</small></div>
+    <span class="status ${waiting(b)?'pending':['paid','approved'].includes(b.state)?'approved':'rejected'}">${esc(label)}</span></div>
+    ${b.kind==='topup'?'<div class="receipt-item"><strong>Isi ulang '+b.units.toLocaleString('id-ID')+' kredit</strong></div>':rows}
+    <div class="receipt-end"><div>Total <b>${total}</b>${b.gross>b.base?'<small>Termasuk biaya '+money(b.gross-b.base)+'</small>':''}</div>
+    ${b.state==='pending'&&b.pay_url?`<a class="btn primary" rel="noreferrer" href="${esc(b.pay_url)}">Lanjut bayar ${ico('ArrowUpRight')}</a>`:b.state==='creating'?'<a class="btn" href="#credit">Cek tagihan</a>':''}</div>
+   </section>`
+ }
+ let limit=12
+ function display(){
+  const search=$('#find-order')?.value.trim().toLowerCase()||'',f=$('#filter-order')?.value
+  const result=source.filter(x=>{
+   if(!history)return (!f||x.format===f)&&x.name.toLowerCase().includes(search)
+   const status=waiting(x)?'wait':['approved','paid'].includes(x.state)?'done':'closed'
+   return (!f||f===status)&&[x.reference,channel(x),x.kind==='topup'?'isi ulang':'',...x.items.map(i=>i.name)].join(' ').toLowerCase().includes(search)
+  })
+  $('#purchases').innerHTML=result.length?result.slice(0,limit).map(history?receipt:product).join('')+
+    (result.length>limit?'<button id="more-orders">Tampilkan lagi ('+(result.length-limit)+')</button>':''):
+    '<section>'+empty(source.length?'Tidak ada hasil yang cocok.':history?'Belum ada pesanan.':'Belum ada produk di koleksi.',source.length?'Search':'FolderOpen')+'</section>'
+  if($('#more-orders'))$('#more-orders').onclick=()=>{limit+=12;display()}
+ }
+ for(const field of panel.querySelectorAll('.controls input,.controls select'))field.oninput=()=>{limit=12;display()}
+ display()
 }
 function openForm(key,p={}){
  const product=key==='products',sub=key==='subcategories',order=key==='orders'
@@ -208,7 +290,11 @@ panel.onclick=e=>{
 $('#out').onclick=async()=>{
  try{await api('auth/logout','POST');location.replace('/')}catch{notify('Gagal keluar. Coba lagi.')}
 }
-window.addEventListener('hashchange',draw)
+window.addEventListener('hashchange',()=>admin?draw():refresh())
+document.addEventListener('visibilitychange',()=>{
+ if(admin||document.hidden||!db||!['history','library'].includes(tab))return
+ if(db.history.some(waiting)&&!$('#find-order')?.value&&!$('#filter-order')?.value)refresh()
+})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 edit.addEventListener('close',()=>edit.replaceChildren())
 refresh()

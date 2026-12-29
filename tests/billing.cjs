@@ -25,7 +25,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
    assert.equal(req.url,'https://paymenku.com/api/v1/transaction/create')
    const b=await req.json(),id=b.reference_id
    assert.equal(req.headers.get('Idempotency-Key'),id)
-   assert.equal(b.return_url,origin+'/dashboard/#credit')
+   assert.equal(b.return_url,origin+(!sandbox&&[6000,12000].includes(b.amount)?'/dashboard/#history':'/dashboard/#credit'))
    assert.equal(b.channel_code,'qris')
    const trx_id=calls.get(id)?.trx_id||(sandbox?'SBOX':'IDP')+(calls.size+1)
    const data={trx_id,reference_id:id,status:'pending',amount:(b.amount+305)+'.00',pay_url:'https://paymenku.com/pay/'+trx_id}
@@ -98,6 +98,18 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  assert.equal(p.state,'pending')
  assert.equal(lookups,1)
  assert.deepEqual((await call()).bills.find(x=>x.reference===p.reference).reservedIds.sort(),[3,4])
+ const history=async (user='admin')=>(await call('library?history=1',undefined,user)).history
+ const entry=async bill=>(await history()).find(x=>x.reference===bill.reference)
+ const pending=await entry(p)
+ assert.equal((await history('user')).length,0)
+ assert.equal((await history()).filter(x=>x.method==='free').length,1)
+ if(sandbox)assert.equal(pending,undefined)
+ else{
+  assert.equal(pending.pay_url,p.pay_url)
+  assert.equal(pending.items.length,2)
+  assert.equal((await entry(top)).kind,'topup')
+  assert.equal((await history()).filter(x=>x.method==='credit').length,1)
+ }
  assert.equal(p.gross,12305)
  assert.ok(p.pay_url.startsWith('https://paymenku.com/pay/'))
  invalidLookup=true
@@ -120,12 +132,22 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  const file=await download()
  assert.equal(file.status,sandbox?403:200)
  if(!sandbox){
+  const paid=await entry(p)
+  assert.equal(paid.state,'paid')
+  assert.equal(paid.pay_url,null)
+  assert.equal((await history()).filter(x=>x.reference===p.reference).length,1)
+  const access=(await call('library?history=1')).orders.filter(o=>o.source_ref===p.reference)
+  assert.deepEqual(access.map(o=>o.download_url).sort(),['/api/download/3','/api/download/4'])
   assert.match(file.headers.get('Content-Disposition'),/MintTuck-Penjualan.csv/)
   assert.match(await file.text(),/=SUM\(H2:H51\)/)
  }
  assert.equal((await notify(p,{status:'refunded'})).status,200)
  assert.equal((await download()).status,403)
  assert.equal((await call('library')).orders.filter(o=>o.status==='revoked').length,sandbox?0:2)
+ if(!sandbox){
+  assert.equal((await entry(p)).state,'refunded')
+  assert.ok((await call('library')).orders.filter(o=>o.source_ref===p.reference).every(o=>!o.download_url))
+ }
  assert.equal((await notify(top,{status:'refunded'})).status,200)
  assert.equal((await notify(top,{status:'refunded'})).status,200)
  assert.equal((await call()).balance,-6000)

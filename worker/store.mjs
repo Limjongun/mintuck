@@ -70,6 +70,9 @@ export async function storeApi(req,url,db,user,automatic=false){
    const row=await sql("SELECT thumbnail FROM products WHERE id=?"+(photo[1]?'':" AND status='published'"),Number(photo[2])).first()
    return row?.thumbnail?new Response(new Uint8Array(row.thumbnail),{headers:{...headers,'Content-Type':'image/jpeg'}}):missing()
   }
+  if(!user&&method==='GET'&&/^\/api\/download\/\d{1,10}$/.test(path)&&req.headers.get('Accept')?.includes('text/html')){
+   return new Response(null,{status:302,headers:{...headers,Location:'/dashboard/?file='+path.split('/').pop()}})
+  }
   if(!user)return fail('Masuk dengan Google untuk melanjutkan.',401)
   if(admin&&user.role!=='admin')return fail('Khusus admin.',403)
   const dl=path.match(/^\/api\/download\/(\d+)$/)
@@ -80,8 +83,39 @@ export async function storeApi(req,url,db,user,automatic=false){
    return new Response(null,{status:302,headers:{...headers,Location:driveLink(p.drive_url,true)}})
   }
   if(path==='/api/library'&&method==='GET'){
-   const orders=await rows("SELECT o.id,o.product_id,o.price,o.status,o.created_at,o.updated_at,p.name,p.format,p.license,p.status='draft' AS unavailable,p.status='published' AS visible,p.thumbnail IS NOT NULL AS has_image FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=? ORDER BY o.updated_at DESC",user.id)
-   return reply({orders})
+   // Product ownership is durable. Only return a guarded link, never the raw Drive target.
+   const statements=[sql(`SELECT o.id,o.product_id,o.price,o.status,o.created_at,o.updated_at,o.source_ref,
+     p.name,p.format,p.license,p.status='draft' AS unavailable,p.status='published' AS visible,
+     p.thumbnail IS NOT NULL AS has_image,p.revision,
+     CASE WHEN o.status='approved' AND p.status IN ('published','archived') AND p.drive_url<>''
+       THEN '/api/download/'||p.id END AS download_url
+     FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=?
+     ORDER BY o.updated_at DESC,o.id DESC`,user.id)]
+   if(url.searchParams.get('history')==='1'){
+    statements.push(sql(`SELECT i.reference,i.state,i.method,i.channel,i.kind,i.created_at,i.base,i.gross,i.units,
+      CASE WHEN i.state='pending' THEN i.pay_url END AS pay_url,
+      it.product_id,it.name,it.price
+      FROM invoices i LEFT JOIN invoice_items it
+        ON it.reference=i.reference AND it.user_id=i.user_id AND it.mode=i.mode
+      WHERE i.user_id=? AND i.mode='live' ORDER BY i.created_at DESC,i.rowid DESC,it.rowid`,user.id))
+   }
+   const [access,invoices]=await db.batch(statements)
+   const orders=access.results
+   if(!invoices)return reply({orders})
+   // One receipt per checkout, even when several products were purchased together.
+   const receipts=new Map()
+   for(const {product_id,name,price,...bill} of invoices.results){
+    if(!receipts.has(bill.reference))receipts.set(bill.reference,{...bill,items:[]})
+    if(product_id!=null)receipts.get(bill.reference).items.push({product_id,name,price})
+   }
+   const history=[...receipts.values()]
+   for(const o of orders){
+    if(o.source_ref)continue
+    history.push({reference:'MT-'+o.id,state:o.status,method:o.price?'manual':'free',kind:'product',
+     created_at:o.created_at,base:o.price,gross:o.price,items:[{product_id:o.product_id,name:o.name,price:o.price}]})
+   }
+   history.sort((a,b)=>b.created_at-a.created_at)
+   return reply({orders,history})
   }
   if(path==='/api/admin/store'&&method==='GET'){
    const data=await db.batch([

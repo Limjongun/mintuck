@@ -26,7 +26,8 @@ const failure = reason => redirect('/#login?error='+reason,clearFlow)
 
 function returnTarget(q){
   const target=q.get('next')
-  if(target==='product'&&/^\d{1,10}$/.test(q.get('product')))return 'item-'+q.get('product')
+  if(target==='download'&&/^\d{1,10}$/.test(q.get('product')))return 'download-'+q.get('product')
+ if(target==='product'&&/^\d{1,10}$/.test(q.get('product')))return 'item-'+q.get('product')
   return ['admin','dashboard'].includes(target)?target:''
 }
 async function start(env,next){
@@ -91,7 +92,8 @@ async function complete(req,env,params,keys,send){
   statements.push(db.prepare('INSERT INTO sessions(digest,user_id,expires_at) SELECT ?,id,? FROM users WHERE google_sub=?')
     .bind(await hash(token),t+TTL,p.sub))
   try{await db.batch(statements)}catch{return failure('storage')}
-  return redirect(next==='admin'?'/admin/':next==='dashboard'?'/dashboard/':/^item-\d+$/.test(next)?'/#'+next:'/#home',clearFlow,cookie(SESSION,token,TTL))
+  if(/^download-\d{1,10}$/.test(next))return redirect('/dashboard/?file='+next.slice(9),clearFlow,cookie(SESSION,token,TTL))
+ return redirect(next==='admin'?'/admin/':next==='dashboard'?'/dashboard/':/^item-\d+$/.test(next)?'/#'+next:'/#home',clearFlow,cookie(SESSION,token,TTL))
 }
 
 export function makeWorker(keys=googleKeys,send=fetch){
