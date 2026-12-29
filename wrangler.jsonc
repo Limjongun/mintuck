@@ -10,6 +10,7 @@
       "/api/*"
     ]
   },
+  "triggers": {"crons":["*/10 * * * *"]},
   "vars": {
     "APP_ORIGIN": "https://minttuck.ekoalem55.workers.dev",
     "GOOGLE_CLIENT_ID": "580953872872-mm374n8ffapp5hg3l8lr0upi96tcapsg.apps.googleusercontent.com"

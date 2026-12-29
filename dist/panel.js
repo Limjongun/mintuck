@@ -1,9 +1,9 @@
 const $=s=>document.querySelector(s), panel=$('#panel'), nav=$('#nav'), edit=$('#edit')
 const admin=location.pathname.startsWith('/admin')
-const labels={credit:'Kredit & transaksi',payments:'Pembayaran',overview:'Ringkasan',products:'Produk',categories:'Kategori',subcategories:'Subkategori',orders:'Pesanan',library:'Koleksi saya',history:'Riwayat pesanan'}
+const labels={notifications:'Notifikasi',restore:'Pulihkan',customers:'Pengguna',profile:'Profil',downloads:'Riwayat unduhan',favorites:'Favorit',help:'Pusat bantuan',credit:'Kredit & transaksi',payments:'Pembayaran',overview:'Ringkasan',products:'Produk',categories:'Kategori',subcategories:'Subkategori',orders:'Pesanan',library:'Koleksi saya',history:'Riwayat pesanan'}
 const terms={categories:'kategori',subcategories:'subkategori',products:'produk'}
-const statusNames={draft:'Draf',published:'Terbit',archived:'Arsip',pending:'Menunggu',approved:'Disetujui',rejected:'Ditolak',revoked:'Dicabut'}
-const menus=admin?{overview:'LayoutGrid',products:'Package',categories:'Layers',subcategories:'Grid2X2',orders:'ShoppingBag',payments:'Wallet'}:{library:'FolderOpen',history:'History',credit:'Wallet'}
+const statusNames={draft:'Draf',published:'Terbit',archived:'Arsip',pending:'Menunggu',approved:'Disetujui',rejected:'Ditolak',revoked:'Dicabut',restore:'Pulihkan'}
+const menus=admin?{overview:'LayoutGrid',products:'Package',categories:'Layers',subcategories:'Grid2X2',orders:'ShoppingBag',payments:'Wallet',customers:'UserRound',downloads:'Download',help:'CircleHelp'}:{library:'FolderOpen',history:'History',credit:'Wallet',notifications:'Mail',favorites:'Bookmark',downloads:'Download',profile:'UserRound',help:'CircleHelp'}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>'
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
@@ -31,7 +31,7 @@ function notify(t){
 }
 function locked(login){
  edit.close();edit.replaceChildren();nav.hidden=true;db=null
- panel.innerHTML=login?`<section class="welcome"><h1>Masuk ke MintTuck</h1><p>Gunakan akun Google untuk membuka ${admin?'halaman admin':'koleksi dan riwayat pesanan'}.</p><a class="btn" href="/api/auth/google?next=${admin?'admin':fileId?'download&product='+fileId:'dashboard'}">Lanjutkan dengan Google ${ico('ArrowRight')}</a></section>`:
+ panel.innerHTML=login?`<section class="welcome"><h1>Masuk ke MintTuck</h1><p>Gunakan akun Google untuk membuka ${admin?'halaman admin':'koleksi dan riwayat pesanan'}.</p><a class="btn" href="/api/auth/google?next=${admin?'admin':new URLSearchParams(location.search).has('invoice')?'invoice&ref='+encodeURIComponent(new URLSearchParams(location.search).get('invoice')):fileId?'download&product='+fileId:'dashboard'}">Lanjutkan dengan Google ${ico('ArrowRight')}</a></section>`:
  '<section class="welcome"><h1>Khusus admin</h1><p>Akun ini belum memiliki izin mengelola toko.</p><a class="btn" href="/dashboard/">Buka koleksi saya</a></section>'
 }
 async function load(){
@@ -41,7 +41,9 @@ async function load(){
  if(!user)return locked(true)
  $('#out').hidden=false
  if(admin&&user.role!=='admin')return locked(false)
- const data=await api(admin?'admin/store':'library?history=1')
+ const key=location.hash.slice(1)
+ const data=admin?(['overview','products','orders','categories','subcategories',''].includes(key)||!Object.hasOwn(menus,key)?await api('admin/store'):{}):
+   (!Object.hasOwn(menus,key)||['history','library'].includes(key)?await api('library?history=1'):{})
  if(request!==loadId)return
  me=user
  db=data
@@ -53,31 +55,24 @@ function draw(){
  page=0
  nav.hidden=false
  nav.classList.toggle('buyer-nav',!admin)
- nav.innerHTML='<div class="eyebrow">'+(admin?'Admin toko':'Akun saya')+'</div>'+Object.entries(menus).map(([k,icon])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${ico(icon)}${admin?labels[k]:'<span class="wide-label">'+labels[k]+'</span><span class="compact-label">'+({history:'Pesanan',credit:'Kredit',library:'Koleksi'})[k]+'</span>'}</a>`).join('')+
+ nav.innerHTML='<div class="eyebrow">'+(admin?'Admin toko':'Akun saya')+'</div>'+Object.entries(menus).map(([k,icon])=>`<a href="#${k}" ${k===tab?'aria-current="page"':''}>${ico(icon)}${admin?labels[k]:'<span class="wide-label">'+labels[k]+'</span><span class="compact-label">'+({notifications:'Kabar',history:'Pesanan',credit:'Kredit',library:'Koleksi',profile:'Profil',downloads:'Unduhan',favorites:'Favorit',help:'Bantuan'})[k]+'</span>'}</a>`).join('')+
  (admin?'<a href="/dashboard/">'+ico('FolderOpen')+'Koleksi saya</a>':me.role==='admin'?'<a href="/admin/">'+ico('Settings')+'<span class="wide-label">Kelola toko</span><span class="compact-label">Admin</span></a>':'')+
  '<small>'+esc(me.email)+'</small>'
+ if(!admin&&tab!=='notifications'){
+  const link=nav.querySelector('a[href="#notifications"]')
+  api('notifications?count').then(({total})=>Ops.count(link,total)).catch(()=>{})
+ }
  const add=admin&&(terms[tab]||tab==='overview')
  panel.innerHTML=`<div class="heading"><div><div class="eyebrow">${admin?'MintTuck / Admin':'MintTuck / Akun'}</div><h1>${labels[tab]}</h1></div>${add?`<button class="btn primary" data-add>${ico('Plus')}Tambah ${terms[tab]||'produk'}</button>`:`<button id="reload">${ico('RefreshCw')}Perbarui</button>`}</div>`
  if(tab==='credit'||tab==='payments'){
   panel.insertAdjacentHTML('beforeend','<div id="billing"></div>')
   return Billing.dashboard($('#billing'),admin)
  }
+ if(Ops.view(tab))return
  if(!admin)return library()
- if(tab==='overview'){
-  const st=db.stats
-  const live=db.products.filter(p=>p.status==='published').length
-  const awaiting=db.orders.filter(o=>o.status==='pending')
-  panel.insertAdjacentHTML('beforeend',`<div class="stats">
-   <a href="#products"><span>Produk terbit</span><b>${live}</b><small>${db.products.length} produk tersimpan</small></a>
-   <a href="#orders"><span>Perlu ditinjau</span><b>${st.pending||0}</b><small>${st.approved||0} akses disetujui</small></a>
-   <div><span>Akun Google</span><b>${st.users}</b><small>${st.active||0} masuk dalam 7 hari</small></div>
-   <a href="#categories"><span>Kategori</span><b>${db.categories.length}</b><small>${db.subcategories.length} subkategori</small></a>
-  </div>
-  <div class="section-title"><h2>Pesanan menunggu</h2><a href="#orders">Lihat semua →</a></div>
-  <section>${awaiting.slice(0,5).map(o=>row(o,'orders')).join('')||empty('Belum ada pesanan yang perlu disetujui.')}</section>
-  <div class="section-title"><h2>Produk terbaru</h2><a href="#products">Kelola produk →</a></div>
-  <section>${db.products.slice(0,5).map(p=>row(p,'products')).join('')||empty('Tambahkan produk pertama dan tempel tautan Google Drive.','Package')}</section>`)
-  return
+ if(tab==='products'){
+  panel.insertAdjacentHTML('beforeend','<div class="import-bar"><button id="import">'+ico('Upload')+'Impor CSV</button><small>'+db.products.length+' produk · '+db.categories.length+' kategori</small></div>')
+  $('#import').onclick=CatalogAdmin.openImport
  }
  const filter=tab==='orders'?statusOptions(['pending','approved','rejected','revoked']):tab==='products'?statusOptions(['published','draft','archived']):tab==='subcategories'?choose(db.categories):''
  panel.insertAdjacentHTML('beforeend',`<section><div class="controls"><input type="search" id="query" placeholder="Cari ${terms[tab]||'produk atau email'}…" aria-label="Cari">${filter?`<select id="filter" aria-label="Filter"><option value="">Semua ${tab==='subcategories'?'kategori':'status'}</option>${filter}</select>`:''}</div><div id="rows"></div></section>`)
@@ -89,7 +84,7 @@ function empty(s,ic='CircleCheck'){return '<div class="empty">'+ico(ic)+esc(s)+'
 function rows(){
  const query=$('#query').value.trim().toLowerCase()
  const f=$('#filter')?.value
- const all=db[tab].filter(p=>(!f||String(p.status||p.category_id)===f)&&[p.name,p.email,p.format,p.id,tab==='products'?byId('subcategories',p.subcategory_id)?.name:''].join(' ').toLowerCase().includes(query))
+ const all=db[tab].filter(p=>(!f||String(p.status||p.category_id)===f)&&[p.name,p.email,p.format,p.tags,p.id,tab==='products'?byId('subcategories',p.subcategory_id)?.name:''].join(' ').toLowerCase().includes(query))
  const start=page*20
  $('#rows').innerHTML=(all.slice(start,start+20).map(p=>row(p,tab)).join('')||empty('Belum ada data yang cocok.','Search'))+
  `<div class="paginate"><small>${all.length?start+1:0}–${Math.min(start+20,all.length)} dari ${all.length}</small>
@@ -100,7 +95,7 @@ function row(p,key){
  const order=key==='orders',product=key==='products'
  const sub=order?esc(p.email)+' · '+date(p.created_at):product?esc(byId('subcategories',p.subcategory_id)?.name)+' · Kartu '+p.position:
  key==='categories'?db.subcategories.filter(s=>s.category_id===p.id).length+' subkategori':esc(byId('categories',p.category_id)?.name)+' · '+db.products.filter(x=>x.subcategory_id===p.id).length+' produk'
- const action=order?(p.status==='pending'?'Tinjau':p.status==='approved'?'Kelola':''):'Edit'
+ const action=order?(p.status==='pending'?'Tinjau':p.status==='approved'?'Kelola':p.status==='revoked'&&!p.refunded?'Pulihkan':''):'Edit'
  return `<div class="row">${product?pic(p):''}<div class="name"><strong>${esc(p.name)}</strong><small>${sub}</small></div>
  ${order||product?`<b>${money(p.price)}</b>${badge(p.status)}`:'<small>Urutan '+p.position+'</small>'}
  ${action?`<button data-edit="${p.id}" data-key="${key}">${action}</button>`:''}</div>`
@@ -114,6 +109,11 @@ function downloadActions(o){
  <button data-copy="${o.product_id}" aria-label="Salin tautan ${esc(o.name)}">${ico('Copy')}Salin tautan</button></div>`
 }
 function library(){
+ const ref=new URLSearchParams(location.search).get('invoice')
+ if(ref&&/^MT-[a-f0-9-]{1,60}$/i.test(ref)&&db.history.some(b=>b.reference===ref)){
+  location.replace('/api/invoice/'+ref)
+  return
+ }
  const history=tab==='history',owned=db.orders.filter(o=>o.status==='approved')
  const files=new Map(db.orders.map(o=>[o.product_id,o]))
  const byRef=new Map(db.history.map(b=>[b.reference,b]))
@@ -167,6 +167,7 @@ function library(){
     <span class="status ${waiting(b)?'pending':['paid','approved'].includes(b.state)?'approved':'rejected'}">${esc(label)}</span></div>
     ${b.kind==='topup'?'<div class="receipt-item"><strong>Isi ulang '+b.units.toLocaleString('id-ID')+' kredit</strong></div>':rows}
     <div class="receipt-end"><div>Total <b>${total}</b>${b.gross>b.base?'<small>Termasuk biaya '+money(b.gross-b.base)+'</small>':''}</div>
+    ${['approved','revoked','refunded','paid'].includes(b.state)?Ops.invoice(b.reference):''}
     ${b.state==='pending'&&b.pay_url?`<a class="btn primary" rel="noreferrer" href="${esc(b.pay_url)}">Lanjut bayar ${ico('ArrowUpRight')}</a>`:b.state==='creating'?'<a class="btn" href="#credit">Cek tagihan</a>':''}</div>
    </section>`
  }
@@ -196,53 +197,47 @@ function openForm(key,p={}){
  const opts=db.subcategories.map(x=>({id:x.id,name:byId('categories',x.category_id)?.name+' / '+x.name}))
  edit.innerHTML=`<form><div class="heading"><h2 id="formTitle">${title}</h2><button type="button" aria-label="Tutup" id="dismiss">${ico('X')}</button></div>
  ${order?`<h3>${esc(p.name)}</h3><p>${esc(p.email)} · ${money(p.price)}</p>
- <p>${p.status==='pending'?'Periksa pembayaran dan izin Google Drive sebelum menyetujui. Tautan akan muncul di koleksi pengguna.':'Pencabutan hanya menutup akses lewat MintTuck. Atur juga izin file di Google Drive.'}</p>`:
- (sub?select('Kategori','category_id',choose(db.categories,p.category_id)):product?select('Subkategori','subcategory_id',choose(opts,parent)):'')+
+ <p>${p.status==='pending'?'Periksa pembayaran sebelum menyetujui.':p.status==='revoked'?'Pulihkan akses file pembeli tanpa tagihan baru.':'Pencabutan menghentikan unduhan baru di MintTuck. File yang sudah disimpan pembeli tetap ada.'}</p>`:
+ (sub?select('Kategori','category_id',choose(db.categories,p.category_id)):product?select('Kategori','group',choose(db.categories,byId('subcategories',parent)?.category_id))+select('Subkategori','subcategory_id',choose(opts,parent)):'')+
  input('Nama '+terms[key],'name','required maxlength="90"')+
  (product?`<label>Deskripsi<textarea name="description" rows="3" maxlength="2400">${esc(p.description)}</textarea></label>
- <div class="pair">${input('Harga (Rp)','price','type="number" required min="0" max="100000000"',p.price??3000)}${select('Status','status',statusOptions(['draft','published','archived'],p.status||'draft'))}</div>
+ <div class="pair">${input('Harga normal (Rp)','price','type="number" required min="0" max="100000000"',p.list_price??p.price??3000)}${select('Status','status',statusOptions(['draft','published','archived'],p.status||'draft'))}</div>
+ <div class="pair">${input('Diskon (%)','discount','type="number" required min="0" max="100"',p.discount??0)}<b id="net-price"></b></div>
+ ${input('Tag · pisahkan dengan koma','tags','maxlength="400" placeholder="jersey, olahraga"')}
  ${input('Lisensi','license','required maxlength="100"',p.license||'Personal')}`:'')+
  '<div class="pair">'+input(product?'Nomor kartu':'Urutan','position','type="number" min="1" max="99999" required',p.position??nextPos(parent))+
  (product||sub?input('Format','format','required maxlength="70"',p.format||byId('subcategories',parent)?.format||''):'')+'</div>'+
  (product?`<label>Sampul publik<input type="file" id="image" accept="image/png,image/jpeg,image/webp"></label>
  <div class="image-row"><img class="preview" ${p.has_image?'src="/api/admin/cover/'+p.id+'?v='+p.revision+'"':'hidden'} alt="Pratinjau sampul"><button type="button" id="clearImage">Hapus sampul</button></div>
+ <label>Pratinjau tambahan · maksimal 4<input type="file" accept="image/png,image/jpeg,image/webp" multiple id="previews"></label><div id="gallery"></div>
  ${input(p.drive_url?.startsWith('minttuck:')?'Template CSV bawaan MintTuck':'Tautan Google Drive · privat','drive_url','type="url" maxlength="1024" placeholder="https://drive.google.com/file/d/…"')}
- <small>File atau folder. Atur izin di Drive. Untuk produk berbayar, bagikan file hanya ke email pembeli yang disetujui. Harga Rp0 memberi akses otomatis.</small>`:'')}
- <p role="alert" id="formError"></p><div class="buttons">${order?(p.status==='pending'?'<button value="rejected">Tolak</button><button class="btn primary" value="approved">Setujui akses</button>':'<button class="danger" value="revoked">Cabut akses</button>'):(p.id?'<button class="danger" type="button" id="delete">Hapus</button>':'')+'<button class="btn primary" value="save">Simpan</button>'}</div></form>`
+ <small>Gunakan tautan file. Untuk folder, buat ZIP. Bagikan file privat ke akun layanan Drive. Harga jual Rp0 memberikan akses gratis.</small>`:'')}
+ <p role="alert" id="formError"></p><div class="buttons">${order?(p.status==='pending'?'<button value="rejected">Tolak</button><button class="btn primary" value="approved">Setujui akses</button>':p.status==='revoked'?'<button class="primary" value="restore">Pulihkan akses</button>':'<button class="danger" value="revoked">Cabut akses</button>'):(p.id?'<button class="danger" type="button" id="delete">Hapus</button>':'')+'<button class="btn primary" value="save">Simpan</button>'}</div></form>`
  edit.showModal()
  edit.scrollTop=0
  const form=edit.querySelector('form'),error=$('#formError')
  $('#dismiss').onclick=()=>edit.close()
- let thumbnail,busy=false
+ let thumbnail,previews,busy=false
  if(product){
   form.elements.subcategory_id.onchange=e=>{
    const id=Number(e.target.value)
    form.elements.position.value=p.subcategory_id===id?p.position:nextPos(id)
    form.elements.format.value=byId('subcategories',id).format
   }
+  previews=CatalogAdmin.setup(p,form)
   $('#clearImage').onclick=()=>{thumbnail=null;$('#image').value='';$('.preview').hidden=true}
   $('#image').onchange=async e=>{
    if(!e.target.files.length)return
    busy=true;error.textContent=''
    try{
-    const file=e.target.files[0]
-    if(file.size>15000000||!['image/jpeg','image/webp','image/png'].includes(file.type))throw Error('Gunakan JPG, PNG atau WebP maksimal 15 MB.')
-    const img=await createImageBitmap(file)
-    const canvas=document.createElement('canvas')
-    const s=Math.min(1,800/Math.max(img.width,img.height))
-    canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
-    const ctx=canvas.getContext('2d')
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
-    ctx.drawImage(img,0,0,canvas.width,canvas.height);img.close()
-    const jpeg=canvas.toDataURL('image/jpeg',0.78)
-    if(jpeg.length>=210000)throw Error('Gambar terlalu besar setelah kompresi. Pilih sampul yang lebih kecil.')
+    const jpeg=await CatalogAdmin.jpeg(e.target.files[0])
     thumbnail=jpeg
     form.querySelector('.preview').src=thumbnail;form.querySelector('.preview').hidden=false
    }catch(e){error.textContent=e.message;form.querySelector('#image').value=''}finally{busy=false}
   }
  }
  async function send(method,data){
-  if(busy){error.textContent='Tunggu sampai gambar selesai diproses.';return}
+  if(busy||form.dataset.processing){error.textContent='Tunggu sampai gambar selesai diproses.';return}
   busy=true
   error.textContent=''
   try{
@@ -263,8 +258,8 @@ function openForm(key,p={}){
    return
   }
   const data=Object.fromEntries(new FormData(form))
-  for(const k of ['category_id','subcategory_id','price','position'])if(k in data)data[k]=Number(data[k])
-  send(p.id?'PUT':'POST',{...data,id:p.id,revision:p.revision,thumbnail})
+  for(const k of ['category_id','subcategory_id','price','position','discount'])if(k in data)data[k]=Number(data[k])
+  send(p.id?'PUT':'POST',{...data,id:p.id,revision:p.revision,thumbnail,previews})
  }
 }
 function refresh(){
@@ -290,10 +285,10 @@ panel.onclick=e=>{
 $('#out').onclick=async()=>{
  try{await api('auth/logout','POST');location.replace('/')}catch{notify('Gagal keluar. Coba lagi.')}
 }
-window.addEventListener('hashchange',()=>admin?draw():refresh())
+window.addEventListener('hashchange',refresh)
 document.addEventListener('visibilitychange',()=>{
  if(admin||document.hidden||!db||!['history','library'].includes(tab))return
- if(db.history.some(waiting)&&!$('#find-order')?.value&&!$('#filter-order')?.value)refresh()
+ if(db.history?.some(waiting)&&!$('#find-order')?.value&&!$('#filter-order')?.value)refresh()
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 edit.addEventListener('close',()=>edit.replaceChildren())

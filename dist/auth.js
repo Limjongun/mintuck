@@ -19,6 +19,7 @@ function setUser(user){
  if(changed){
   if(modal.open)modal.close()
   state=loadState()
+  if(user)loadFavorites()
   if(user&&state.bag.some(id=>String(id).startsWith('real-'))){
    fetch('/api/library',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{
     if(!data||googleUser?.id!==user.id)return

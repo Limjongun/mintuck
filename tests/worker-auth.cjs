@@ -27,6 +27,11 @@ test('Google callback, session and logout on workerd', async()=>{
   
         return MFResponse.json({keys:[{...await exportJWK(publicKey),kid:'test1',alg:'RS256',use:'sig'}]})
       }
+      if(req.url.startsWith('https://drive.usercontent.google.com/download?')){
+       assert.ok(req.url.includes('id=LocalExampleABC'))
+       assert.ok(req.url.includes('resourcekey=sharedExample'))
+       return new MFResponse('protected content',{headers:{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="file.zip"'}})
+      }
       throw Error('Unexpected URL')
     }}
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[options]}))
@@ -34,6 +39,7 @@ test('Google callback, session and logout on workerd', async()=>{
   const db=await mf.getD1Database('DB')
   for(const stmt of ['0001_google','0002_catalog'].map(f=>readFileSync('migrations/'+f+'.sql','utf8')).join('\n').split(';').filter(v=>v.trim()))await db.prepare(stmt).run()
   for(const stmt of readFileSync('migrations/0003_payments.sql','utf8').split(/(?=^(?:CREATE|ALTER) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
+  for(const stmt of readFileSync('migrations/0004_operations.sql','utf8').split(/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m).filter(v=>v.trim()))await db.prepare(stmt).run()
   const call=(p,c='',method='GET')=>mf.dispatchFetch(origin+'/api/auth/'+p,{redirect:'manual',method,headers:{Cookie:c,Origin:origin}})
   const login=await call('google')
   params=new URL(login.headers.get('location')).searchParams
@@ -93,8 +99,31 @@ test('Google callback, session and logout on workerd', async()=>{
   assert.equal((await send('admin/orders',session,'PUT',approval)).status,403)
   assert.equal((await change('orders',approval,'PUT')).status,200)
   const link=await send(access)
-  assert.equal(link.status,302)
-  assert.equal(link.headers.get('location'),'https://drive.google.com/uc?export=download&id=LocalExampleABC&resourcekey=sharedExample')
+  assert.equal(link.status,200)
+  assert.equal(link.headers.get('location'),null)
+  assert.equal(await link.text(),'protected content')
+  assert.equal((await (await send('downloads')).json()).logs[0].result,'served')
+  assert.equal((await (await send('downloads',admin)).json()).logs.length,0)
+  assert.equal((await send('admin/report')).status,403)
+  assert.equal((await send('admin/report',admin)).status,200)
+  assert.equal((await send('favorites',session,'POST',{id,active:true})).status,200)
+  assert.equal((await (await send('favorites')).json()).items[0].id,id)
+  assert.equal((await (await send('favorites',admin)).json()).items.length,0)
+  assert.equal((await send('profile',session,'POST',{display:'Pembeli',company:'Studio'})).status,200)
+  assert.equal((await (await send('profile')).json()).display,'Pembeli')
+  const ticket=await (await send('tickets',session,'POST',{subject:'Bantuan',question:'Cara akses?'})).json()
+  assert.equal((await change('tickets',{id:ticket.id,answer:'Buka Koleksi'})).status,200)
+  assert.equal((await (await send('tickets')).json()).tickets[0].answer,'Buka Koleksi')
+  const extra={...sample,position:77,tags:'cetak, jersey',discount:25}
+  const invalid=await (await change('import',{rows:[extra,extra],confirm:true})).json()
+  assert.equal(invalid.errors.length,1)
+  assert.equal((await change('import',{rows:[extra],confirm:true})).status,201)
+  const inserted=(await (await send('admin/store',admin)).json()).products.find(x=>x.position===77)
+  assert.equal(inserted.price,2250)
+  assert.equal(inserted.list_price,3000)
+  assert.equal((await change('products',{...extra,id:inserted.id,revision:1,previews:['data:image/jpeg;base64,/9j/']},'PUT')).status,200)
+  assert.equal((await send('admin/cover/'+inserted.id+'?slide=1',admin)).status,200)
+  assert.equal((await send('cover/'+inserted.id+'?slide=1','')).status,404)
   assert.equal((await send(access,admin)).status,403)
   const library=await (await send('library')).json()
   assert.equal(library.orders[0].status,'approved')
@@ -105,13 +134,51 @@ test('Google callback, session and logout on workerd', async()=>{
   assert.equal((await change('orders',{...library.orders[0],status:'revoked'},'PUT')).status,200)
   assert.equal((await send(access)).status,403)
   assert.equal((await send('orders',session,'POST',order)).status,409)
-  const {id:free}=await (await change('products',{...sample,status:'published',position:2,price:0,drive_url:'https://drive.google.com/drive/u/0/folders/FolderExample123'})).json()
+  assert.equal((await change('products',{...sample,status:'published',position:2,price:0,drive_url:'https://drive.google.com/drive/u/0/folders/FolderExample123'})).status,400)
+  const {id:free}=await (await change('products',{...sample,status:'published',position:2,price:0})).json()
   assert.equal((await (await send('orders',session,'POST',{product_id:free,price:0,revision:1})).json()).status,'approved')
-  assert.equal((await send('download/'+free)).headers.get('location'),'https://drive.google.com/drive/folders/FolderExample123')
+  assert.equal((await send('download/'+free)).status,200)
+  const revoked=(await (await send('library')).json()).orders.find(o=>o.product_id===id)
+  assert.equal((await change('orders',{...revoked,status:'restore'},'PUT')).status,200)
+  for(let i=1;i<10;i++)assert.equal((await send(access)).status,200)
+  assert.equal((await send(access)).status,429)
   const {id:unused}=await (await change('products',{...sample,position:3})).json()
   assert.equal((await change('products',{id:unused,revision:1},'DELETE')).status,200)
   assert.equal((await call('logout',cookie,'POST')).status,200)
   assert.equal((await (await call('session',cookie)).json()).user,null)
   
   }finally{await mf.dispose()}
+})
+
+test('Drive service account streams only file contents and rejects redirects',async()=>{
+ const {download}=await import('../worker/delivery.mjs')
+ const {exportPKCS8,jwtVerify}=require('jose')
+ const {privateKey,publicKey}=await generateKeyPair('RS256',{extractable:true})
+ const client_email='service@example.org',private_key=await exportPKCS8(privateKey)
+ const doc={id:55,drive_url:'https://drive.google.com/file/d/ExampleID12345/view',name:'Sample',format:'ZIP'}
+ const DB={prepare:()=>({bind:()=>({first:async()=>doc,run:async()=>{}})})}
+ const env={DB,DRIVE_SERVICE_ACCOUNT_JSON:JSON.stringify({client_email,private_key})}
+ let redirect=false
+ async function send(url,init){
+  assert.equal(init.redirect,'manual')
+  if(url==='https://oauth2.googleapis.com/token'){
+   const {payload}=await jwtVerify(init.body.get('assertion'),publicKey,{issuer:client_email,audience:url})
+   assert.equal(payload.scope,'https://www.googleapis.com/auth/drive.readonly')
+   return Response.json({access_token:'mock'})
+  }
+  assert.equal(url,'https://www.googleapis.com/drive/v3/files/ExampleID12345?alt=media&supportsAllDrives=true')
+  assert.equal(init.headers.Authorization,'Bearer mock')
+  if(redirect)return Response.redirect(doc.drive_url)
+  return new Response('mock binary',{headers:{'X-Origin':doc.drive_url}})
+ }
+ const get=()=>download(env,send,{id:1},2,()=>null)
+ const file=await get()
+ assert.equal(file.status,200)
+ assert.equal(file.headers.get('X-Origin'),null)
+ assert.equal(await file.text(),'mock binary')
+ redirect=true
+ const denied=await get()
+ assert.equal(denied.status,502)
+ assert.equal(denied.headers.get('location'),null)
+ assert.doesNotMatch(await denied.text(),/ExampleID12345/)
 })

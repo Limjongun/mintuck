@@ -5,21 +5,21 @@ Navigasi utama membagi etalase menjadi dua segmen.
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
-Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
+Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
 
 ## Dashboard dan pengiriman Google Drive
 
 - [Admin](https://minttuck.ekoalem55.workers.dev/admin/) mengelola kategori, subkategori, produk, dan pesanan. Hak akses mengikuti kolom `users.role` di D1. Akun baru mendapat peran `user`. Hanya pengelola D1 yang dapat mengangkat admin setelah memeriksa identitas Google yang terdaftar. Tidak ada mekanisme admin pertama otomatis.
-- [Dashboard pengguna](https://minttuck.ekoalem55.workers.dev/dashboard/) menampilkan koleksi dan status pesanan untuk akun Google aktif. Akses produk terbit tersimpan di server dan bisa digunakan di perangkat lain. Koleksi bookmark, simulasi dan keranjang tetap di perangkat.
+- [Dashboard pengguna](https://minttuck.ekoalem55.workers.dev/dashboard/) menampilkan koleksi dan status pesanan untuk akun Google aktif. Akses produk terbit tersimpan di server dan bisa digunakan di perangkat lain. Favorit produk terbit tersinkron. Favorit alat, simulasi dan keranjang tetap di perangkat. Profil, notifikasi, riwayat unduhan dan tiket bantuan terhubung ke akun.
 - Data katalog berasal dari D1, diawali dengan 11 kategori dan 100 subkategori. Ketika suatu subkategori memiliki produk terbit, etalase hanya menampilkan produk tersebut, diurutkan berdasarkan nomor kartu. Kartu simulasi lama memiliki ID terpisah. Perubahan terlihat setelah halaman dimuat ulang.
 
 ### Menerbitkan produk
 
-1. Di halaman Admin, pilih Tambah produk. Isi subkategori, nama, format, lisensi, harga, dan nomor kartu yang unik di subkategori itu.
-2. Pilih gambar sampul publik opsional. Browser mengompres gambar sebagai JPEG hingga 800 piksel sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
-3. Tempel tautan berbagi file atau folder dari drive.google.com. Tautan tersimpan di D1. File produk tetap di Drive milik pengelola.
+1. Di halaman Admin, pilih Tambah produk. Pilih kategori dan subkategori. Isi nama, format, lisensi, harga, diskon bulat 0–100%, maksimal 15 tag dan nomor kartu yang unik di subkategori itu. Worker menghitung harga akhir dan membulatkan ke rupiah terdekat.
+2. Pilih sampul publik dan hingga empat pratinjau tambahan. Browser mengompres JPG, PNG atau WebP menjadi JPEG sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
+3. Tempel tautan berbagi satu file dari drive.google.com. Untuk beberapa file, unggah sebagai ZIP. Tautan tersimpan di D1. File produk tetap di Drive milik pengelola.
 4. Pilih Terbit lalu Simpan. Draf tidak tampil di katalog dan menonaktifkan unduhan. Arsip menyembunyikan produk sambil mempertahankan akses pesanan yang sudah disetujui. Produk yang pernah dipesan tidak bisa dihapus.
-5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Saat Paymenku nonaktif, periksa pembayaran secara manual dan setujui pesanan di Admin. Saat live, pembelian otomatis memakai Paymenku atau saldo kredit. Izin file Drive terbatas tetap harus diberikan kepada email pembeli. Lihat [arsitektur dan aktivasi pembayaran](PAYMENKU.md).
+5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Saat Paymenku nonaktif, periksa pembayaran secara manual dan setujui pesanan di Admin. Saat live, pembelian otomatis memakai Paymenku atau saldo kredit. Lihat [arsitektur dan aktivasi pembayaran](PAYMENKU.md).
 
 ### Riwayat dan koleksi
 
@@ -29,7 +29,21 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 
 ### Pengiriman dan pencabutan
 
-Tombol Google Drive dan Salin tersedia di Koleksi saya setelah pesanan disetujui. Endpoint `/api/download/{id}` memeriksa sesi dan kepemilikan pesanan, lalu mengarahkan pengguna ke Google Drive. Izin Drive tetap dikelola oleh pemilik file. Tautan asli dapat dilihat penerima setelah pengalihan. Untuk membatasi penerusan, gunakan akses Drive terbatas dan bagikan kepada email pemesan. Ketika mencabut akses, perbarui izin Drive juga. Aplikasi tidak memakai Drive API atau mengubah izin di Google.
+Tombol Unduh dan Salin memakai alamat MintTuck. Worker memeriksa akun pemilik dan status akses melalui `/api/download/{id}`, lalu mengirim isi berkas tanpa meneruskan URL, cookie, atau redirect dari Drive. Riwayat mencatat penyerahan respons, tanpa memastikan penyimpanan selesai di perangkat. Batas per akun dan produk adalah 10 permintaan dalam satu jam. Admin dapat mencabut dan memulihkan akses lewat Pesanan. Refund penuh mencegah pemulihan akses transaksi tersebut.
+
+Untuk berkas berbayar, aktifkan Google Drive API, buat akun layanan khusus, lalu simpan JSON lengkap sebagai secret Worker `DRIVE_SERVICE_ACCOUNT_JSON`. Bagikan file berizin terbatas sebagai Viewer ke `client_email` akun layanan. Uji menggunakan akun pembeli. Gunakan file biner, ekspor dokumen Google terlebih dahulu. Tanpa konfigurasi ini hanya file publik yang dapat diambil langsung dan CSV bawaan yang dapat dilayani. Hapus izin lama yang tidak diperlukan. MintTuck tidak dapat membatalkan salinan file yang sudah diunduh atau mengendalikan tautan publik di luar aplikasi.
+
+### Impor CSV
+
+Di Admin → Produk → Impor CSV, unduh template. Pakai ID subkategori dan posisi unik per subkategori. Isi harga sebelum diskon tanpa pemisah, tag dipisahkan koma dalam tanda kutip dan status `draft`, `published`, atau `archived`. Kategori mengikuti subkategori. Satu berkas maksimum 700 KB dan 100 baris produk. Tinjau pratinjau dan konfirmasi. Baris yang bermasalah menghalangi seluruh impor. Impor hanya menambah produk. Unggah galeri melalui editor produk.
+
+### Ringkasan, invoice dan notifikasi
+
+Terapkan [migrasi 0004](migrations/0004_operations.sql) sebelum deploy. Migrasi membuat invoice transaksi lama tanpa mengirim email. Dashboard admin menampilkan data live dengan batas hari WIB. Penjualan produk mencakup belanja kredit. Penerimaan bersih menghitung pembayaran langsung dan isi ulang sekali saja, dikurangi biaya penyedia dan pembalikan penerimaan awal saat refund. Nilai ini belum memperhitungkan biaya operasional atau pajak. Kredit beredar hanya menjumlah saldo positif. Saldo negatif disajikan terpisah.
+
+Pembeli dapat melihat [notifikasi](https://minttuck.ekoalem55.workers.dev/dashboard/#notifications) dan mencetak invoice melalui Riwayat pesanan. Email opsional berisi tautan terautentikasi ke invoice dan koleksi. Tambahkan secret Worker `RESEND_API_KEY` serta variabel `RESEND_FROM` berisi alamat pengirim dari domain terverifikasi. Gunakan Settings → Variables and Secrets pada Worker. Jangan simpan kunci di repositori. Setelah konfigurasi, uji satu transaksi dan periksa status pengiriman di Ringkasan serta kotak masuk. Status terkirim menunjukkan penerimaan oleh API Resend.
+
+Cron setiap 10 menit memeriksa data biaya yang belum lengkap serta mengulangi pengiriman tertunda. Email mempunyai kunci unik per referensi dan peristiwa dengan maksimal lima percobaan dalam 24 jam. Saat Resend diaktifkan, pesan yang masih dalam jendela ini dapat terkirim. Konfigurasi Drive dan email di Ringkasan menunjukkan keberadaan variabel. Uji akses dan pengiriman asli tetap diperlukan.
 
 ## Kartu produk digital
 

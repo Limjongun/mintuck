@@ -1,3 +1,4 @@
+import {settlement} from './operations.mjs'
 const api='https://paymenku.com/api/v1'
 const packages=[
  {id:'starter',price:1000,units:1050},
@@ -116,12 +117,13 @@ async function webhook(req,env,mode){
  }
  if(status==='refunded'&&row.state!=='paid')next='review'
  // Validate the reserved revision and grant access in a single statement.
+ const [net,fee]=status==='paid'?settlement(b,row.gross):[null,null]
  const effect=await env.DB.prepare(`UPDATE invoices SET state=CASE
    WHEN ?='paid' AND kind='product' AND EXISTS (
     SELECT 1 FROM invoice_items i JOIN products p ON i.product_id=p.id WHERE i.reference=invoices.reference
     AND (p.status<>'published' OR p.revision<>i.revision OR p.price<>i.price)
-   ) THEN 'review' ELSE ? END,updated_at=?
-   WHERE reference=? AND state=?`).bind(next,next,now(),row.reference,row.state).run()
+   ) THEN 'review' ELSE ? END,updated_at=?,received=COALESCE(?,received),fee=COALESCE(?,fee)
+   WHERE reference=? AND state=?`).bind(next,next,now(),net,fee,row.reference,row.state).run()
  if(!effect.meta.changes)return error('Retry',503)
  return reply({ok:true})
 }

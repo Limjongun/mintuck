@@ -36,8 +36,8 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  const mf=new Miniflare(convertV4MiniflareOptions({workers:[worker]}))
  t.after(()=>mf.dispose())
  const db=await mf.getD1Database('DB')
- for(const file of ['0001_google','0002_catalog','0003_payments']){
-  const parts=readFileSync('migrations/'+file+'.sql','utf8').split(file==='0003_payments'?/(?=^(?:CREATE|ALTER) )/m:';')
+ for(const file of ['0001_google','0002_catalog','0003_payments','0004_operations']){
+  const parts=readFileSync('migrations/'+file+'.sql','utf8').split(file>='0003'?/(?=^(?:CREATE|ALTER|UPDATE|INSERT) )/m:';')
   for(const stmt of parts.filter(v=>v.trim()))await db.prepare(stmt).run()
  }
  for(const user of ['admin','user']){
@@ -84,7 +84,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  assert.equal((await notify(top,{amount:10000})).status,409)
  assert.equal((await notify(top,{trx_id:'other'})).status,409)
  assert.equal((await call()).balance,0)
- assert.equal((await notify(top)).status,200)
+ assert.equal((await notify(top,{amount_received:'10000.00',total_fee:'305.00'})).status,200)
  assert.equal((await notify(top)).status,200)
  assert.equal((await call()).balance,11000)
  const race=await Promise.all([spend(1),spend(2)])
@@ -125,7 +125,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
  partial=false
  assert.equal((await download()).status,403)
  assert.equal((await checkout({items:items(3)})).status,409)
- assert.equal((await notify(p)).status,200)
+ assert.equal((await notify(p,{amount_received:'12000.00',total_fee:'305.00'})).status,200)
  assert.equal((await notify(p)).status,200)
  assert.equal((await call('library')).orders.length,sandbox?1:4)
  assert.equal((await download('user')).status,403)
@@ -176,7 +176,7 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
   assert.equal(invoice.units,1050)
   assert.equal((await checkout(topup,'user')).reference,invoice.reference)
   assert.equal((await wallet()).balance,0)
-  assert.equal((await notify(invoice)).status,200)
+  assert.equal((await notify(invoice,{amount_received:'793.00',total_fee:'207.00'})).status,200)
   assert.equal((await notify(invoice)).status,200)
   assert.equal((await wallet()).balance,1050)
   const external=calls.size
@@ -200,5 +200,39 @@ for(const mode of ['live','sandbox','off'])test('Hybrid checkout / '+mode, async
   assert.ok(lines.every(x=>x.split(',').length===12))
   assert.match(lines[1],/Contoh jersey/)
   assert.match(lines[51],/=SUM\(L2:L51\)/)
+  const receipt=ref=>mf.dispatchFetch(origin+'/api/invoice/'+ref,{headers:{Cookie:'__Host-mt_session=user'}})
+  assert.equal((await receipt(top.reference)).status,404)
+  assert.match(await (await receipt(paid.reference)).text(),/Biaya Cetak/)
+  const report=await call('admin/report')
+  assert.equal(report.refunds,2)
+  assert.equal(report.refund_value,22610)
+  assert.equal(report.net,793)
+  assert.equal(report.outstanding,50)
+  assert.equal(report.debt,-6000)
+  assert.equal(report.missing,0)
+  assert.equal((await call('admin/report',undefined,'user')).status,403)
+  const news=await call('notifications',undefined,'user')
+  assert.equal(news.total,2)
+  assert.equal(news.items[0].reference,paid.reference)
+  assert.equal((await call('notifications',{through:news.items[0].id},'user')).status,200)
+  assert.equal((await call('notifications?count',undefined,'user')).total,0)
+  assert.ok((await call('notifications?count')).total>0)
+  const {deliver,settlement}=await import('../worker/operations.mjs')
+  assert.deepEqual(settlement({amount_received:'800',total_fee:207},1000),[null,null])
+  const mail=new Map(),env={DB:db,APP_ORIGIN:origin,RESEND_API_KEY:'mock',RESEND_FROM:'noreply@example.org'}
+  async function send(url,init){
+   const id=init.headers['Idempotency-Key']
+   mail.set(id,[...(mail.get(id)||[]),JSON.parse(init.body)])
+   return Response.json({id})
+  }
+  for(let i=0;i<4;i++)await Promise.all([deliver(env,send),deliver(env,send)])
+  assert.ok([...mail.values()].every(x=>x.length===1))
+  assert.doesNotMatch(JSON.stringify([...mail]),/drive.google.com/)
+  assert.match(mail.get('minttuck/'+paid.reference+'/receipt')[0].text,/dashboard\/\?file=7/)
+  assert.match(mail.get('minttuck/'+invoice.reference+'/receipt')[0].text,/1.050 kredit/)
+  assert.match(mail.get('minttuck/'+top.reference+'/refund')[0].text,/dikembalikan/)
+  const item=await db.prepare("SELECT id,updated_at FROM orders WHERE product_id=3").first()
+  const restore=await mf.dispatchFetch(origin+'/api/admin/orders',{method:'PUT',headers:{Origin:origin,Cookie:'__Host-mt_session=admin','Content-Type':'application/json'},body:JSON.stringify({...item,status:'restore'})})
+  assert.equal(restore.status,409)
  })
 })

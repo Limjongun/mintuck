@@ -2,7 +2,7 @@
 
 Pembeli yang sudah masuk dengan Google bisa membeli produk terbit satu per satu atau melalui keranjang. Saat pembayaran otomatis aktif, pembeli bisa membayar seluruh tagihan di Paymenku atau memakai kredit yang sudah dimiliki. Harga Rp3.000 berarti 3.000 kredit. Pembeli yang kekurangan saldo dapat mengisi ulang atau memilih bayar satuan. Tidak ada perpanjangan otomatis.
 
-Produk Rp0 tetap bisa diambil tanpa membuat tagihan. Kartu contoh dan alat yang berjalan di browser tidak mengurangi saldo. Mekanisme unduh lewat Google Drive tetap memakai pemeriksaan kepemilikan di server. Izin file terbatas tetap dikelola pemilik Drive.
+Produk Rp0 tetap bisa diambil tanpa membuat tagihan. Kartu contoh dan alat yang berjalan di browser tidak mengurangi saldo. Mekanisme unduh lewat Google Drive tetap memakai pemeriksaan kepemilikan di server. Untuk mode privat, pemilik membagikan berkas ke akun layanan. Lihat [konfigurasi operasional](README.md#pengiriman-dan-pencabutan).
 
 ## Menguji QRIS pada produk contoh
 
@@ -73,7 +73,7 @@ Diagram menunjukkan transaksi live yang berhasil. [Migrasi D1](migrations/0003_p
 | POST /api/billing/resume | Melanjutkan pembuatan tagihan milik akun yang sama dengan referensi lama |
 | POST /api/paymenku/webhook | Memvalidasi tanda tangan dan menerapkan perubahan status |
 | GET /api/library?history=1 | Riwayat akun, termasuk setiap item per pesanan dan tautan unduhan yang dapat diakses |
-| GET /api/download/{id} | Memeriksa sesi dan akses produk sebelum mengarahkan ke Drive atau mengirim CSV |
+| GET /api/download/{id} | Memeriksa sesi dan akses produk sebelum mengalirkan file Drive atau mengirim CSV |
 
 ## Operasi dan penanganan masalah
 
@@ -89,3 +89,12 @@ Diagram menunjukkan transaksi live yang berhasil. [Migrasi D1](migrations/0003_p
 Ikuti instalasi dependensi di [README](README.md). Jalankan `node --test tests/auth.mjs tests/worker-auth.cjs tests/billing.cjs`. Tes menggunakan workerd, D1 sementara dan penyedia pembayaran tiruan. Pengujian integrasi merchant membutuhkan kunci sandbox.
 
 Rujukan resmi Paymenku meliputi [alur transaksi](https://docs.paymenku.com/docs/mulai-cepat), [webhook](https://docs.paymenku.com/docs/webhook) dan [autentikasi](https://docs.paymenku.com/docs/autentikasi).
+
+## Laporan dan rekonsiliasi
+
+Invoice final tersimpan di `receipts` saat transaksi live lunas, termasuk pembayaran dengan kredit. Worker menyimpan `amount_received` dan `total_fee` Paymenku hanya jika nilainya rupiah bulat nonnegatif dan jumlahnya sama dengan nominal bruto. Jika ada data yang kurang, gunakan Sinkronkan biaya di Ringkasan. Setiap proses mengecek hingga lima transaksi melalui check-status dan mencocokkan referensi, ID, mode, nominal, kanal dan status. Rekonsiliasi ini hanya melengkapi biaya. Hak akses dan kredit tetap memerlukan alur pembayaran terverifikasi.
+
+- `GET /api/admin/report?days=30` menerima 1, 7, 30, 90 atau 365 hari WIB. Penjualan bruto dicatat ketika lunas. Refund terpisah mengikuti tanggal pembalikan.
+- `POST /api/admin/sync` memeriksa biaya transaksi lama. Jika nominal tetap tidak cocok, periksa dashboard merchant.
+- `GET /api/invoice/{reference}` menyajikan invoice bagi pemilik atau admin. Gunakan Cetak / Simpan PDF.
+- `GET /api/notifications` menyajikan hingga 100 peristiwa terbaru milik pengguna. Status dibaca dan pengiriman email terpisah.

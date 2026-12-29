@@ -1,3 +1,4 @@
+import {download} from './delivery.mjs'
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
 const reply=(v,s=200)=>Response.json(v,{status:s,headers})
 class InputError extends Error {}
@@ -18,12 +19,13 @@ function name(v){
  return s
 }
 export function driveLink(raw,download=false){
- const message='Tempel link berbagi file atau folder dari drive.google.com.'
+ const message='Gunakan tautan file Google Drive. Untuk folder, unggah ZIP.'
  let u
  try{u=new URL(raw)}catch{throw new InputError(message)}
  check(u.origin==='https://drive.google.com'&&!u.username&&!u.password,message)
  const file=u.pathname.match(/^\/file\/d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/)
  const folder=u.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?$/)
+ check(!folder,message)
  const id=file?.[1]||folder?.[1]||(['/open','/uc'].includes(u.pathname)&&u.searchParams.get('id'))
  check(id&&/^[\w-]{10,200}$/.test(id),message)
  const target=new URL('https://drive.google.com/'+(folder?'drive/folders/'+id:download?'uc?export=download&id='+id:'file/d/'+id+'/view'))
@@ -69,10 +71,22 @@ function downloadTemplate(){
  const csv=[header,...rows,',,,,,,Total,=SUM(H2:H51),,'].join('\r\n')
  return new Response('\uFEFF'+csv,{headers:{...headers,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="MintTuck-Penjualan.csv"'}})
 }
-const columns='id,subcategory_id,name,description,format,price,license,status,position,revision,updated_at,thumbnail IS NOT NULL AS has_image'
+const columns='id,subcategory_id,name,description,format,price,COALESCE(list_price,price) AS list_price,discount,tags,json_array_length(previews) AS preview_count,license,status,position,revision,updated_at,thumbnail IS NOT NULL AS has_image'
 const tables=['categories','subcategories','products']
 const stamp=()=>Math.floor(Date.now()/1000)
-export async function storeApi(req,url,db,user,automatic=false){
+function productFields(b,now,allowBuiltIn=false){
+ check(['published','draft','archived'].includes(b.status),'Status tidak valid.')
+ const list=num(b.list_price??b.price,0,100000000),discount=num(b.discount??0,0,100)
+ const tags=[...new Set(field(b.tags??'',400,0).split(',').map(x=>x.trim()).filter(Boolean))]
+ check(tags.length<=15&&tags.every(t=>t.length<=40),'Maksimal 15 tag, masing-masing 40 karakter.')
+ const url=b.drive_url||''
+ const drive_url=allowBuiltIn&&[salesTemplate,printTemplate].includes(url)?url:url?driveLink(field(url,1024)):''
+ if(b.status!=='draft')check(drive_url,'Tambahkan tautan file Google Drive.')
+ return {name:name(b.name),position:num(b.position,1,99999),subcategory_id:num(b.subcategory_id),
+  format:field(b.format,70),description:field(b.description,2400,0),list_price:list,discount,
+  price:Math.round(list*(100-discount)/100),tags:tags.join(', '),license:field(b.license,100),status:b.status,updated_at:now,drive_url}
+}
+export async function storeApi(req,url,db,user,automatic=false,env={DB:db},send=fetch){
  const path=url.pathname, method=req.method, admin=path.startsWith('/api/admin/')
  const sql=(s,...args)=>args.length?db.prepare(s).bind(...args):db.prepare(s)
  const rows=async(s,...args)=>(await sql(s,...args).all()).results
@@ -86,6 +100,11 @@ export async function storeApi(req,url,db,user,automatic=false){
   }
   const photo=path.match(/^\/api\/(admin\/)?cover\/(\d+)$/)
   if(photo&&method==='GET'&&(!photo[1]||user?.role==='admin')){
+   const slide=num(Number(url.searchParams.get('slide')||0),0,4)
+   if(slide){
+    const r=await sql("SELECT json_extract(previews,?) AS jpeg FROM products WHERE id=?"+(photo[1]?'':" AND status='published'"),'$['+(slide-1)+']',Number(photo[2])).first()
+    return r?.jpeg?new Response(imageData(r.jpeg),{headers:{...headers,'Content-Type':'image/jpeg'}}):missing()
+   }
    const row=await sql("SELECT thumbnail FROM products WHERE id=?"+(photo[1]?'':" AND status='published'"),Number(photo[2])).first()
    return row?.thumbnail?new Response(new Uint8Array(row.thumbnail),{headers:{...headers,'Content-Type':'image/jpeg'}}):missing()
   }
@@ -96,11 +115,7 @@ export async function storeApi(req,url,db,user,automatic=false){
   if(admin&&user.role!=='admin')return fail('Khusus admin.',403)
   const dl=path.match(/^\/api\/download\/(\d+)$/)
   if(dl&&method==='GET'){
-   const p=await sql("SELECT p.drive_url FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=? AND p.id=? AND o.status='approved' AND p.status IN ('published','archived')",user.id,Number(dl[1])).first()
-   if(!p)return fail('Akses unduhan tidak tersedia.',403)
-   if(p.drive_url===salesTemplate)return downloadTemplate()
-   if(p.drive_url===printTemplate)return downloadPrintTemplate()
-   return new Response(null,{status:302,headers:{...headers,Location:driveLink(p.drive_url,true)}})
+   return await download(env,send,user,Number(dl[1]),key=>key===salesTemplate?downloadTemplate():key===printTemplate?downloadPrintTemplate():null)
   }
   if(path==='/api/library'&&method==='GET'){
    // Product ownership is durable. Only return a guarded link, never the raw Drive target.
@@ -141,7 +156,7 @@ export async function storeApi(req,url,db,user,automatic=false){
    const data=await db.batch([
     sql('SELECT * FROM categories ORDER BY position,id'),sql('SELECT * FROM subcategories ORDER BY position,id'),
     sql('SELECT '+columns+',drive_url FROM products ORDER BY updated_at DESC,id DESC'),
-    sql("SELECT o.*,p.name,p.status AS product_status,u.email FROM orders o JOIN products p ON p.id=o.product_id JOIN users u ON u.id=o.user_id ORDER BY (o.status='pending') DESC,o.updated_at DESC LIMIT 1000"),
+    sql("SELECT o.*,p.name,p.status AS product_status,u.email,r.refunded FROM orders o JOIN products p ON p.id=o.product_id JOIN users u ON u.id=o.user_id LEFT JOIN receipts r ON r.reference=o.source_ref ORDER BY (o.status='pending') DESC,o.updated_at DESC LIMIT 1000"),
     sql("SELECT count(*) AS users,sum(last_login>unixepoch()-604800) AS active FROM users"),
     sql("SELECT count(*) AS total,sum(status='pending') AS pending,sum(status='approved') AS approved FROM orders")
    ])
@@ -149,9 +164,10 @@ export async function storeApi(req,url,db,user,automatic=false){
   }
   if(!['POST','PUT','DELETE'].includes(method))return fail('Metode tidak tersedia.',405)
   if(req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('Permintaan ditolak.',403)
-  if(Number(req.headers.get('Content-Length')||0)>240000)return fail('Ukuran terlalu besar.',413)
+  const cap=admin?1200000:240000
+  if(Number(req.headers.get('Content-Length')||0)>cap)return fail('Ukuran terlalu besar.',413)
   const raw=await req.text()
-  check(raw.length<240000)
+  check(raw.length<cap)
   const b=JSON.parse(raw)
   check(b&&typeof b==='object')
   const now=stamp()
@@ -173,7 +189,35 @@ export async function storeApi(req,url,db,user,automatic=false){
    return fail(prev?.status==='revoked'?'Akses telah dicabut. Hubungi admin.':'Produk berubah. Muat ulang halaman sebelum memesan.',409)
   }
   if(!admin)return missing()
+  if(path==='/api/admin/import'&&method==='POST'){
+   check(Array.isArray(b.rows)&&b.rows.length>0&&b.rows.length<=100,'Pilih 1–100 baris per impor.')
+   const groups=new Set((await rows('SELECT id FROM subcategories')).map(p=>p.id))
+   const positions=new Set((await rows('SELECT subcategory_id,position FROM products')).map(x=>x.subcategory_id+'-'+x.position))
+   const prepared=[],errors=[]
+   for(const [index,row] of b.rows.entries()){
+    try{
+     check(row&&typeof row==='object')
+     const item=productFields(row,now)
+     check(groups.has(item.subcategory_id),'ID subkategori tidak dikenal.')
+     const slot=item.subcategory_id+'-'+item.position
+     check(!positions.has(slot),'Nomor kartu sudah dipakai dalam subkategori.')
+     positions.add(slot)
+     prepared.push(item)
+    }catch(e){errors.push({line:index+2,error:e instanceof InputError?e.message:'Data tidak valid.'})}
+   }
+   if(errors.length||b.preview===true)return reply({errors,valid:prepared.length,preview:prepared.map(({name,price,status})=>({name,price,status}))})
+   check(b.confirm===true,'Konfirmasi impor diperlukan.')
+   const keys=Object.keys(prepared[0])
+   await db.batch(prepared.map(x=>sql('INSERT INTO products('+keys.join(',')+') VALUES('+keys.map(()=>'?').join(',')+')',...Object.values(x))))
+   return reply({created:prepared.length},201)
+  }
   if(path==='/api/admin/orders'&&method==='PUT'){
+   if(b.status==='restore'){
+    const r=await sql(`UPDATE orders SET status='approved',updated_at=?,decided_by=?
+     WHERE id=? AND updated_at=? AND status='revoked' AND product_id IN (SELECT id FROM products WHERE status!='draft')
+     AND (source_ref IS NULL OR EXISTS (SELECT 1 FROM invoices WHERE reference=orders.source_ref AND state='paid')) RETURNING id`,now,user.id,num(b.id),num(b.updated_at)).first()
+    return r?reply(r):fail('Produk draf, sudah refund, atau status berubah.',409)
+   }
    const next=b.status
    check(['approved','rejected','revoked'].includes(next))
    const updated=await sql(`UPDATE orders SET status=?,updated_at=?,decided_by=?
@@ -199,11 +243,16 @@ export async function storeApi(req,url,db,user,automatic=false){
    data.format=field(b.format,70)
   }
   if(table==='products'){
-   check(['published','draft','archived'].includes(b.status))
-   Object.assign(data,{subcategory_id:num(b.subcategory_id),format:field(b.format,70),description:field(b.description,2400,0),
-    price:num(b.price,0,100000000),license:field(b.license,100),status:b.status,updated_at:now,
-    drive_url:[salesTemplate,printTemplate].includes(b.drive_url)?b.drive_url:b.drive_url?driveLink(field(b.drive_url,1024)):''})
-   if(b.status!=='draft')check(data.drive_url,'Tambahkan tautan Google Drive.')
+   Object.assign(data,productFields(b,now,true))
+   if(b.previews!==undefined){
+    check(Array.isArray(b.previews)&&b.previews.length<=4,'Maksimal empat pratinjau tambahan.')
+    const old=id?JSON.parse((await sql('SELECT previews FROM products WHERE id=?',id).first())?.previews||'[]'):[]
+    data.previews=JSON.stringify(b.previews.map(v=>{
+     if(Number.isSafeInteger(v))v=old[v]
+     check(!!imageData(v),'Pratinjau tidak valid.')
+     return v
+    }))
+   }
    if(b.thumbnail!==undefined)data.thumbnail=imageData(b.thumbnail)
   }
   const keys=Object.keys(data)

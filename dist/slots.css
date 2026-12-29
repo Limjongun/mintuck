@@ -75,3 +75,13 @@ dialog.slot-preview{width:min(910px,94vw)}
 #panel-link{font-weight:bold;color:var(--purple)}
 .account-row{display:flex;gap:10px;flex-wrap:wrap}
 .account-row a{flex:auto;width:auto}
+.sale-was{font-weight:400;color:#706986;font-size:.83rem;margin-left:8px}
+.sale-off{background:#dcff42;color:#18172b;border-radius:14px;padding:4px 8px;font-size:.77rem;margin-left:5px;white-space:nowrap}
+.live-gallery{display:grid;gap:10px;align-content:center;min-width:0}
+.live-gallery .live-view{min-width:0}
+.live-rail{display:flex;gap:7px;overflow-x:auto;padding:3px}
+.live-rail button{width:54px;height:54px;flex:none;background:#f2f0f9;padding:3px;border:2px solid transparent;border-radius:12px}
+.live-rail button[aria-pressed=true]{border-color:#6745cf}
+.live-rail img{height:100%;width:100%;object-fit:contain;border-radius:7px}
+.live-tags{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+.live-tags span{font-size:13px;background:#eeebfc;color:#5233b1;border-radius:20px;padding:5px 10px;overflow-wrap:anywhere}

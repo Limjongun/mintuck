@@ -1,3 +1,4 @@
+import {operations,deliver,reconcile} from './operations.mjs'
 import {billing,billingMode} from './billing.mjs'
 import {storeApi} from './store.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
@@ -26,7 +27,8 @@ const failure = reason => redirect('/#login?error='+reason,clearFlow)
 
 function returnTarget(q){
   const target=q.get('next')
-  if(target==='download'&&/^\d{1,10}$/.test(q.get('product')))return 'download-'+q.get('product')
+  if(target==='invoice'&&/^MT-[a-f0-9-]{1,60}$/i.test(q.get('ref')))return 'invoice-'+q.get('ref')
+ if(target==='download'&&/^\d{1,10}$/.test(q.get('product')))return 'download-'+q.get('product')
  if(target==='product'&&/^\d{1,10}$/.test(q.get('product')))return 'item-'+q.get('product')
   return ['admin','dashboard'].includes(target)?target:''
 }
@@ -92,27 +94,42 @@ async function complete(req,env,params,keys,send){
   statements.push(db.prepare('INSERT INTO sessions(digest,user_id,expires_at) SELECT ?,id,? FROM users WHERE google_sub=?')
     .bind(await hash(token),t+TTL,p.sub))
   try{await db.batch(statements)}catch{return failure('storage')}
-  if(/^download-\d{1,10}$/.test(next))return redirect('/dashboard/?file='+next.slice(9),clearFlow,cookie(SESSION,token,TTL))
+  if(/^invoice-MT-[a-f0-9-]{1,60}$/i.test(next))return redirect('/api/invoice/'+next.slice(8),clearFlow,cookie(SESSION,token,TTL))
+ if(/^download-\d{1,10}$/.test(next))return redirect('/dashboard/?file='+next.slice(9),clearFlow,cookie(SESSION,token,TTL))
  return redirect(next==='admin'?'/admin/':next==='dashboard'?'/dashboard/':/^item-\d+$/.test(next)?'/#'+next:'/#home',clearFlow,cookie(SESSION,token,TTL))
 }
 
 export function makeWorker(keys=googleKeys,send=fetch){
-  return {async fetch(req,env){
+  return {
+   async scheduled(event,env){
+    await Promise.all([deliver(env,send),reconcile(env,send)])
+   },
+   async fetch(req,env,ctx){
+    const finish=async task=>{
+     const result=await task
+     if(result.ok&&req.method!=='GET'&&env.RESEND_API_KEY&&env.RESEND_FROM){
+      const job=deliver(env,send).catch(()=>{})
+      if(ctx?.waitUntil)ctx.waitUntil(job)
+      else await job
+     }
+     return result
+    }
     const url = new URL(req.url), path = url.pathname
     if(!path.startsWith('/api/')) return env.ASSETS.fetch(req)
     if(url.origin!==env.APP_ORIGIN) return json({error:'origin'},403)
     const logout = path==='/api/auth/logout'
     if(path.startsWith('/api/auth/')&&req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
     try{
-      if(path==='/api/paymenku/webhook')return billing(req,env,null,send)
+      if(path==='/api/paymenku/webhook')return finish(billing(req,env,null,send))
       const token = readCookie(req,SESSION)
       if(!path.startsWith('/api/auth/')||path==='/api/auth/session'){
         if(path==='/api/catalog'||path.startsWith('/api/cover/'))return storeApi(req,url,env.DB,null)
         const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
           .bind(await hash(token),now()).first() : null
-        if(path==='/api/billing'||path.startsWith('/api/billing/'))return billing(req,env,user,send)
+        if(path==='/api/billing'||path.startsWith('/api/billing/'))return finish(billing(req,env,user,send))
+        if(/^\/api\/(?:notifications|profile|favorites|tickets|downloads|invoice\/[^/]+|admin\/(?:report|sync|customers|downloads|tickets))$/.test(path))return await operations(req,env,user,send)
         const automatic=billingMode(env)==='live'||(billingMode(env)==='sandbox'&&user?.role==='admin')
-        return path==='/api/auth/session'?json({user}):storeApi(req,url,env.DB,user,automatic)
+        return path==='/api/auth/session'?json({user}):finish(storeApi(req,url,env.DB,user,automatic,env,send))
       }
       if(logout){
         if(req.headers.get('Origin')!==env.APP_ORIGIN) return json({error:'origin'},403)
