@@ -1,5 +1,6 @@
 const api='https://paymenku.com/api/v1'
 const packages=[
+ {id:'starter',price:1000,units:1050},
  {id:'mini',price:10000,units:11000},
  {id:'plus',price:25000,units:30000},
  {id:'max',price:50000,units:65000}

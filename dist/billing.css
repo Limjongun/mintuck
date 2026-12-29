@@ -7,7 +7,7 @@
 .bill-hero b{color:#dcff42;font-size:clamp(28px,5vw,46px);display:block;letter-spacing:-.045em;line-height:1.2;margin:6px 0}
 .bill-hero p{color:#edebff;margin-bottom:8px}
 .bill-hero code{user-select:all;color:#dcff42}
-.bill-packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.bill-packs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:10px}
 .bill-packs button{background:white;display:flex;flex-direction:column;align-items:flex-start;color:#564088;border-radius:20px;border:1px solid #ddd9ee;padding:20px;gap:5px}
 .bill-packs button:disabled{opacity:1;cursor:default;box-shadow:none;transform:none}
 .bill-packs button:enabled:is(:focus,:hover){border-color:#6543d3;background:#f9f7ff}
@@ -25,6 +25,8 @@
 .billing .bill-btn:disabled{opacity:.5}
 .billing .bill-link{color:#5836bd;font-weight:bold;text-decoration:underline}
 .billing select{display:block;max-width:100%;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid #cecadf;font:inherit;background:#faf9ff;color:#161525}
+.bill-packs button[aria-pressed=true]{border-color:#6543d3;box-shadow:0 0 0 2px #6543d3;background:#f9f7ff}
+@media(min-width:701px) and (max-width:1170px){.bill-packs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.bill-packs{grid-template-columns:1fr;gap:8px}.bill-packs button{display:grid;text-align:left;grid-template-columns:1fr auto;padding:14px;justify-content:stretch}.bill-packs span{grid-column:2;grid-row:1 / span 2;align-self:center}.bill-packs b{font-size:1rem}.bill-row{display:block}.bill-row>*:last-child{text-align:left;max-width:none;margin-top:10px}.bill-list{padding:8px 16px}}
 
 .billing [hidden]{display:none!important}

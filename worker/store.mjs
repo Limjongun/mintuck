@@ -38,8 +38,27 @@ function imageData(s){
  check(arr[0]===255&&arr[1]===216&&arr[2]===255,'Format sampul salah.')
  return arr
 }
-// A single built-in test download. All other products use validated Drive URLs.
+// Built-in CSV test downloads. All other products use validated Drive URLs.
 const salesTemplate='minttuck:sales-csv-v1'
+const printTemplate='minttuck:print-cost-csv-v1'
+function downloadPrintTemplate(){
+ const header=['Pesanan','Jumlah (pcs)','Bahan per pcs (Rp)','Cetak per pcs (Rp)','Jahit per pcs (Rp)','Desain per pesanan (Rp)','Biaya lain per pesanan (Rp)','Total biaya (Rp)','HPP per pcs (Rp)','Harga jual per pcs (Rp)','Total penjualan (Rp)','Laba pesanan (Rp)']
+ const examples=[
+  ['Contoh jersey',12,35000,18000,12000,60000,24000,90000],
+  ['Contoh spanduk',2,30000,15000,0,20000,5000,80000]
+ ]
+ const rows=Array.from({length:50},(_,i)=>{
+  const n=i+2
+  const [name,qty,material,print,sew,design,extra,sale]=examples[i]||['',0,0,0,0,0,0,0]
+  return [name,qty,material,print,sew,design,extra,
+   '=B'+n+'*(C'+n+'+D'+n+'+E'+n+')+F'+n+'+G'+n,
+   '=H'+n+'/(B'+n+'+(B'+n+'=0))*(B'+n+'>0)',sale,
+   '=J'+n+'*B'+n,'=K'+n+'-H'+n]
+ })
+ const total=['Total','=SUM(B2:B51)','','','','','','=SUM(H2:H51)','','','=SUM(K2:K51)','=SUM(L2:L51)']
+ const csv=[header,...rows,total].map(row=>row.join(',')).join('\r\n')
+ return new Response('\uFEFF'+csv,{headers:{...headers,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="MintTuck-Biaya-Cetak-Jersey.csv"'}})
+}
 function downloadTemplate(){
  const header='Tanggal,Nomor Pesanan,Nama Produk,Jumlah,Harga Satuan (Rp),Diskon (Rp),Biaya Kanal (Rp),Penjualan Bersih (Rp),Metode Bayar,Catatan'
  const rows=Array.from({length:50},(_,i)=>{
@@ -80,6 +99,7 @@ export async function storeApi(req,url,db,user,automatic=false){
    const p=await sql("SELECT p.drive_url FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=? AND p.id=? AND o.status='approved' AND p.status IN ('published','archived')",user.id,Number(dl[1])).first()
    if(!p)return fail('Akses unduhan tidak tersedia.',403)
    if(p.drive_url===salesTemplate)return downloadTemplate()
+   if(p.drive_url===printTemplate)return downloadPrintTemplate()
    return new Response(null,{status:302,headers:{...headers,Location:driveLink(p.drive_url,true)}})
   }
   if(path==='/api/library'&&method==='GET'){
@@ -182,7 +202,7 @@ export async function storeApi(req,url,db,user,automatic=false){
    check(['published','draft','archived'].includes(b.status))
    Object.assign(data,{subcategory_id:num(b.subcategory_id),format:field(b.format,70),description:field(b.description,2400,0),
     price:num(b.price,0,100000000),license:field(b.license,100),status:b.status,updated_at:now,
-    drive_url:b.drive_url===salesTemplate?salesTemplate:b.drive_url?driveLink(field(b.drive_url,1024)):''})
+    drive_url:[salesTemplate,printTemplate].includes(b.drive_url)?b.drive_url:b.drive_url?driveLink(field(b.drive_url,1024)):''})
    if(b.status!=='draft')check(data.drive_url,'Tambahkan tautan Google Drive.')
    if(b.thumbnail!==undefined)data.thumbnail=imageData(b.thumbnail)
   }

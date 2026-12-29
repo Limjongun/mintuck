@@ -6,17 +6,22 @@ Produk Rp0 tetap bisa diambil tanpa membuat tagihan. Kartu contoh dan alat yang 
 
 ## Menguji QRIS pada produk contoh
 
-[Template Penjualan](https://minttuck.ekoalem55.workers.dev/#item-1) seharga Rp1.000 memakai file CSV bawaan Worker (`minttuck:sales-csv-v1`). Produk ini dapat diarsipkan dari admin setelah pengujian. Unduhan tetap memerlukan pesanan yang disetujui. Produk lain tetap memakai Google Drive.
+[Template Penjualan](https://minttuck.ekoalem55.workers.dev/#item-1) seharga Rp1.000 memakai file CSV bawaan Worker (`minttuck:sales-csv-v1`). Produk ini dapat diarsipkan dari admin setelah pengujian. Unduhan tetap memerlukan pesanan yang disetujui. Kalkulator biaya cetak juga memakai CSV bawaan. Produk lainnya tetap memakai Google Drive.
 
 1. Masuk lewat Google, buka produk, lalu pilih Tinjau pesanan → Bayar langsung → QRIS. Saldo kredit boleh nol. Pilih Pakai kredit hanya untuk membayar dengan saldo. Periksa biaya kanal dan total di tagihan sebelum membayar. Dalam mode live, pembayaran menggunakan uang sungguhan.
 2. Jika tagihan sudah dibuat, lanjutkan dari Kredit & transaksi. Jangan membuat tagihan kedua untuk transaksi yang sama.
 3. Sesudah membayar, buka Kredit & transaksi dan klik Perbarui. Label **Webhook terverifikasi** muncul pada tagihan Paymenku yang berstatus lunas. Klik Buka koleksi untuk mengunduh CSV. Admin dapat memeriksa referensi yang sama di Pembayaran.
 4. Jika merchant menunjukkan lunas sedangkan MintTuck masih menunggu, periksa riwayat pengiriman callback dan respons HTTP merchant. Jangan membayar ulang. Cek signature untuk 401, referensi untuk 404, serta kanal, ID transaksi dan jumlah bruto untuk 409. Respons 503 dapat berarti gateway nonaktif atau tagihan masih dalam proses pembuatan.
 
+## Menguji pembelian dengan kredit
+
+Pilih paket Rp1.000 di [Kredit & transaksi](https://minttuck.ekoalem55.workers.dev/dashboard/#credit). Setelah pembayaran terverifikasi, 1.050 kredit masuk ke akun, termasuk bonus 50 kredit. Buka [Kalkulator Biaya Cetak dan Jersey](https://minttuck.ekoalem55.workers.dev/#item-2), pilih **Tinjau pesanan → Pakai kredit → Bayar 1.000 kredit**. Jika saldo awal nol, saldo akhir 50 kredit. Pembelian ini menggunakan saldo tanpa membuat tagihan Paymenku lagi. CSV tersedia di Koleksi saya.
+
 ## Harga awal
 
 | Paket | Harga | Kredit masuk | Bonus kredit | Hemat efektif |
 |---|---:|---:|---:|---:|
+| Starter | Rp1.000 | 1.050 | 50 | 4,76% |
 | Mini | Rp10.000 | 11.000 | 1.000 | 9,09% |
 | Plus | Rp25.000 | 30.000 | 5.000 | 16,67% |
 | Max | Rp50.000 | 65.000 | 15.000 | 23,08% |

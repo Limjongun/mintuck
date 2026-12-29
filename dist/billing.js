@@ -35,6 +35,12 @@ const Billing=(()=>{
   const low=d.balance<amount
   const key=crypto.randomUUID()
   el.classList.add('billing')
+  const refill=pack&&d.bills.find(p=>p.kind==='topup'&&p.base===amount&&p.units===pack.units&&['creating','pending'].includes(p.state))
+  if(refill){
+   el.innerHTML='<p>Isi ulang ini masih menunggu pembayaran. Lanjutkan tagihan yang sama.</p>'+receipt(refill)
+   connectResume(el,d.mode)
+   return
+  }
   const existing=!pack&&d.bills.find(p=>['creating','pending','review'].includes(p.state)&&p.reservedIds?.some(id=>items.some(item=>item.id===id)))
   if(existing){
    const same=existing.reservedIds.length===items.length&&items.every(item=>existing.reservedIds.includes(item.id))
@@ -76,6 +82,7 @@ const Billing=(()=>{
    msg.textContent='Memproses…'
    try{
     const p=await api('/checkout',payload)
+    if(pack&&p.state==='pending'&&!d.bills.some(b=>b.reference===p.reference))d.bills.unshift(p)
     if(p.state==='paid'&&p.mode==='live')done?.()
     el.innerHTML=receipt(p)+(p.state==='paid'&&p.mode==='live'&&p.kind==='product'?'':
      '<p>Buka riwayat transaksi untuk memeriksa status pembayaran.</p>'+wallet)
@@ -110,7 +117,7 @@ const Billing=(()=>{
     `<div class="bill-hero"><div>Saldo kredit${d.mode==='sandbox'?' uji':''}</div><b>${fmt(d.balance)}</b><p>${info(d.mode)}</p></div>
 `
    const packs=admin?'':`<h2>Isi ulang kredit</h2>
-    <div class="bill-packs">${d.packages.map((p,i)=>`<button data-pack="${i}" ${off?'disabled':''}><span>Hemat ${fmt(Math.round(1000*(1-p.price/p.units))/10)}%</span><b>${fmt(p.units)} kredit</b>${rp(p.price)}</button>`).join('')}</div>
+    <div class="bill-packs">${d.packages.map((p,i)=>`<button data-pack="${i}" aria-pressed="false" ${off?'disabled':''}><span>${p.id==='starter'?'Bonus 50 kredit':'Hemat '+fmt(Math.round(1000*(1-p.price/p.units))/10)+'%'}</span><b>${fmt(p.units)} kredit</b>${rp(p.price)}</button>`).join('')}</div>
     <small>Hemat dibanding bayar satuan bila seluruh kredit digunakan, sebelum biaya kanal.</small>
     <div id="topup" aria-live="polite"></div>`
    el.innerHTML=hero+'<h2>Transaksi terbaru</h2><div class="bill-list">'+(d.bills.map(receipt).join('')||'Belum ada transaksi.')+'</div>'+
@@ -124,10 +131,12 @@ const Billing=(()=>{
    for(const button of el.querySelectorAll('[data-pack]'))button.onclick=()=>{
     const pack=d.packages[button.dataset.pack],target=el.querySelector('#topup')
     if(target.querySelector('button:disabled'))return
+    for(const choice of el.querySelectorAll('[data-pack]'))choice.setAttribute('aria-pressed',String(choice===button))
     const step=document.createElement('div')
     target.replaceChildren(step)
-    checkout(step,d,{pack,amount:pack.price})
-    target.scrollIntoView({block:'nearest'})
+    checkout(step,d,{pack,amount:pack.price}).then(()=>{
+     if(step.isConnected)target.scrollIntoView({block:'nearest'})
+    })
    }
   }catch(e){el.textContent=e.message}
  }
