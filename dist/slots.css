@@ -66,3 +66,12 @@ dialog.slot-preview{width:min(910px,94vw)}
  #sampleLink{padding:8px;font-size:.77rem}
  .slot .smallbtn{top:3px;right:3px}
 }
+.grid .slot .shop-photo{width:100%;height:auto;aspect-ratio:4/3;margin:0;object-fit:cover;filter:none}
+.grid .slot:hover .shop-photo{transform:none}
+.live-view{align-items:center;justify-content:center;background:#edeaf7}
+.live-view .shop-photo{object-fit:contain;width:100%;max-height:65vh}
+.live-desc{white-space:pre-wrap;overflow-wrap:anywhere}
+.slot-meta b,.slot strong,.slot-preview h2,.item b{overflow-wrap:anywhere}
+#panel-link{font-weight:bold;color:var(--purple)}
+.account-row{display:flex;gap:10px;flex-wrap:wrap}
+.account-row a{flex:auto;width:auto}

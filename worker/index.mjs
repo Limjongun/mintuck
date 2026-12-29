@@ -1,3 +1,4 @@
+import {storeApi} from './store.mjs'
 import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
@@ -22,7 +23,12 @@ function redirect(location,...cookies){
 const clearFlow = cookie(FLOW,'',0)
 const failure = reason => redirect('/#login?error='+reason,clearFlow)
 
-async function start(env){
+function returnTarget(q){
+  const target=q.get('next')
+  if(target==='product'&&/^\d{1,10}$/.test(q.get('product')))return 'item-'+q.get('product')
+  return ['admin','dashboard'].includes(target)?target:''
+}
+async function start(env,next){
   const state = random(), nonce = random(), verifier = random()
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.search = new URLSearchParams({
@@ -30,11 +36,11 @@ async function start(env){
     response_type:'code', scope:'openid email profile', state, nonce,
     code_challenge:await hash(verifier), code_challenge_method:'S256', prompt:'select_account'
   })
-  return redirect(url.href,cookie(FLOW,[state,nonce,verifier,now()].join('.'),FLOW_TTL))
+  return redirect(url.href,cookie(FLOW,[state,nonce,verifier,now(),...(next?[next]:[])].join('.'),FLOW_TTL))
 }
 
 async function complete(req,env,params,keys,send){
-  const [state,nonce,verifier,time] = readCookie(req,FLOW).split('.')
+  const [state,nonce,verifier,time,next] = readCookie(req,FLOW).split('.')
   const age = now()-Number(time)
   if(!state || state!==params.get('state') || !nonce || !verifier ||
      !Number.isInteger(age) || age<0 || age>=FLOW_TTL) return failure('expired')
@@ -84,7 +90,7 @@ async function complete(req,env,params,keys,send){
   statements.push(db.prepare('INSERT INTO sessions(digest,user_id,expires_at) SELECT ?,id,? FROM users WHERE google_sub=?')
     .bind(await hash(token),t+TTL,p.sub))
   try{await db.batch(statements)}catch{return failure('storage')}
-  return redirect('/#home',clearFlow,cookie(SESSION,token,TTL))
+  return redirect(next==='admin'?'/admin/':next==='dashboard'?'/dashboard/':/^item-\d+$/.test(next)?'/#'+next:'/#home',clearFlow,cookie(SESSION,token,TTL))
 }
 
 export function makeWorker(keys=googleKeys,send=fetch){
@@ -93,13 +99,14 @@ export function makeWorker(keys=googleKeys,send=fetch){
     if(!path.startsWith('/api/')) return env.ASSETS.fetch(req)
     if(url.origin!==env.APP_ORIGIN) return json({error:'origin'},403)
     const logout = path==='/api/auth/logout'
-    if(req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
+    if(path.startsWith('/api/auth/')&&req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
     try{
       const token = readCookie(req,SESSION)
-      if(path==='/api/auth/session'){
-        const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
+      if(!path.startsWith('/api/auth/')||path==='/api/auth/session'){
+        if(path==='/api/catalog'||path.startsWith('/api/cover/'))return storeApi(req,url,env.DB,null)
+        const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
           .bind(await hash(token),now()).first() : null
-        return json({user})
+        return path==='/api/auth/session'?json({user}):storeApi(req,url,env.DB,user)
       }
       if(logout){
         if(req.headers.get('Origin')!==env.APP_ORIGIN) return json({error:'origin'},403)
@@ -111,7 +118,7 @@ export function makeWorker(keys=googleKeys,send=fetch){
       }
       if(path!=='/api/auth/google' && path!==callback) return json({error:'not_found'},404)
       if(!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.DB) return failure('unavailable')
-      return path===callback ? await complete(req,env,url.searchParams,keys,send) : await start(env)
+      return path===callback ? await complete(req,env,url.searchParams,keys,send) : await start(env,returnTarget(url.searchParams))
     }catch{
       return path===callback ? failure('failed') : json({error:'unavailable'},503)
     }

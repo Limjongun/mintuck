@@ -3,9 +3,27 @@
 Navigasi utama membagi etalase menjadi dua segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
-- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Entri lain masih berupa pratinjau.
+- [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Kedua segmen memakai koleksi lokal yang sama untuk setiap akun.
+
+## Dashboard dan pengiriman Google Drive
+
+- [Admin](https://minttuck.ekoalem55.workers.dev/admin/) mengelola kategori, subkategori, produk, dan pesanan. Hak akses mengikuti kolom `users.role` di D1. Akun baru mendapat peran `user`. Hanya pengelola D1 yang dapat mengangkat admin setelah memeriksa identitas Google yang terdaftar. Tidak ada mekanisme admin pertama otomatis.
+- [Dashboard pengguna](https://minttuck.ekoalem55.workers.dev/dashboard/) menampilkan koleksi dan status pesanan untuk akun Google aktif. Akses produk terbit tersimpan di server dan bisa digunakan di perangkat lain. Koleksi bookmark, simulasi dan keranjang tetap di perangkat.
+- Data katalog berasal dari D1, diawali dengan 11 kategori dan 100 subkategori. Ketika suatu subkategori memiliki produk terbit, etalase hanya menampilkan produk tersebut, diurutkan berdasarkan nomor kartu. Kartu simulasi lama memiliki ID terpisah. Perubahan terlihat setelah halaman dimuat ulang.
+
+### Menerbitkan produk
+
+1. Di halaman Admin, pilih Tambah produk. Isi subkategori, nama, format, lisensi, harga, dan nomor kartu yang unik di subkategori itu.
+2. Pilih gambar sampul publik opsional. Browser mengompres gambar sebagai JPEG hingga 800 piksel sebelum menyimpannya di D1. Jangan unggah file jualan sebagai sampul.
+3. Tempel tautan berbagi file atau folder dari drive.google.com. Tautan tersimpan di D1. File produk tetap di Drive milik pengelola.
+4. Pilih Terbit lalu Simpan. Draf tidak tampil di katalog dan menonaktifkan unduhan. Arsip menyembunyikan produk sambil mempertahankan akses pesanan yang sudah disetujui. Produk yang pernah dipesan tidak bisa dihapus.
+5. Harga Rp0 memberikan akses MintTuck otomatis setelah pengguna mengajukan pesanan. Untuk harga di atas nol, periksa pembayaran secara manual, beri akses Drive kepada email pemesan bila dibatasi, kemudian setujui pesanan di Admin. Tidak ada penagihan otomatis atau pengiriman email.
+
+### Pengiriman dan pencabutan
+
+Tombol Google Drive dan Salin tersedia di Koleksi saya setelah pesanan disetujui. Endpoint `/api/download/{id}` memeriksa sesi dan kepemilikan pesanan, lalu mengarahkan pengguna ke Google Drive. Izin Drive tetap dikelola oleh pemilik file. Tautan asli dapat dilihat penerima setelah pengalihan. Untuk membatasi penerusan, gunakan akses Drive terbatas dan bagikan kepada email pemesan. Ketika mencabut akses, perbarui izin Drive juga. Aplikasi tidak memakai Drive API atau mengubah izin di Google.
 
 ## Kartu produk digital
 
@@ -31,10 +49,11 @@ Buka [halaman lokal](http://localhost:8000/). Modul PDF.js beserta worker membut
 - [print.js](dist/print.js) mengatur urutan, subkategori, dan tautan ke [contoh SVG](dist/print). ID lama D31, D38 dan D40 tetap dipakai saat berpindah kategori.
 - [products.js](dist/products.js) memetakan jenis produk, alias pencarian, format dan sampul SVG.
 - [slots.js](dist/slots.js) mengatur jumlah kartu per jenis, kode, harga demo, gambar kosong dan tampilan pratinjau besar.
+- [store.mjs](worker/store.mjs) memvalidasi peran, perubahan data, pesanan dan akses unduhan. [panel.js](dist/panel.js) menangani dashboard dan [store.js](dist/store.js) menghubungkan etalase ke katalog terbit.
 - [main.js](dist/main.js) mengatur etalase, koleksi, pencarian, keranjang, dan simulasi transaksi.
 - [studio.js](dist/studio.js) berisi 115 definisi alat, formulir, validasi, pratinjau, pencetakan, serta ekspor lokal.
 - [tools.js](dist/tools.js) menyediakan utilitas CSV, XLSX, ZIP dan editor awal untuk 002, 016, 032, 037 dan 090.
-- [auth.js](dist/auth.js) menghubungkan tombol masuk dan daftar ke Google. Form email, OTP dan pembayaran masih berupa simulasi. Gunakan data fiktif di form email.
+- [auth.js](dist/auth.js) menghubungkan tombol masuk dan daftar ke Google. Form email, OTP dan pembayaran alat masih berupa simulasi. Gunakan data fiktif di form email.
 - [worker/index.mjs](worker/index.mjs) mengelola callback OpenID Connect dan sesi D1. Browser hanya menerima cookie sesi HttpOnly. Koleksi dan catatan kas disimpan lokal per akun tanpa sinkronisasi antarperangkat.
 
 ## Pengujian
@@ -85,7 +104,7 @@ npx wrangler d1 migrations apply minttuck-auth --remote
 npx wrangler deploy
 ```
 
-Pembaruan GitHub dan deployment Workers berjalan terpisah. Tes autentikasi memakai kunci sementara, respons Google simulasi dan SQLite di memori. Untuk uji lengkap, gunakan akun Google melalui halaman masuk produksi.
+Pembaruan GitHub dan deployment Workers berjalan terpisah. Tes autentikasi, produk, dan pemeriksaan hak akses memakai kunci sementara, respons Google simulasi dan SQLite di memori. Untuk uji lengkap, gunakan akun Google melalui halaman masuk produksi.
 
 ## Batas prototipe
 

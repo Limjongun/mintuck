@@ -45,6 +45,15 @@ function shelfHeader(parent){
  }
 }
 function renderSlots(parent){
+ const items=forShelf(parent)
+ if(items.length){
+  $('#catalogIntro').textContent='Koleksi digital · Akses melalui Google Drive'
+  $('#tally').textContent=items.length+' produk'
+  $('#grid').innerHTML=items.slice(0,shown).map(listingCard).join('')
+  $('#more').hidden=shown>=items.length
+  if(shown<items.length)$('#more').textContent='Tampilkan '+Math.min(12,items.length-shown)+' lagi'
+  return
+ }
  const count=shelfSize(parent)
  $('#tally').textContent=count+' kartu · '+parent.format
  $('#grid').innerHTML=Array.from({length:Math.min(shown,count)},(_,i)=>slotTile(makeSlot(parent,i+1))).join('')

@@ -230,5 +230,6 @@ window.addEventListener('pagehide',()=>{if(page){clearFlow();authCard.replaceChi
 window.addEventListener('pageshow',e=>{if(e.persisted){routeAuth();syncUser()}})
 routeAuth()
 
-syncUser()
+const sessionReady=syncUser()
+if(serverAuth&&!location.pathname.endsWith('/qa.html'))syncCatalog().catch(()=>notify('Tidak dapat memuat pembaruan katalog.'))
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncUser()})

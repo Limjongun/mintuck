@@ -18,7 +18,7 @@ const catalog=combine([
 ['budget','Bagi tagihan','Data','Calculator',0,null,'Hitung patungan','Bagi total tagihan secara merata, termasuk biaya layanan.','split bill uang tagihan makan']
 ].map(([id,name,cat,ic,price,img,sub,desc,tags])=>({id,name,cat,ic,price,img,sub,desc,tags})))
 const pack={id:'pack',name:'Paket Hemat',price:5000,img:null,ic:'Package',sub:'10 ekspor · 30 hari',desc:'Dapatkan 10 kali ekspor untuk Cek motif dan Bandingkan harga selama 30 hari. Tanpa perpanjangan otomatis. Ekspor jersey dibeli terpisah.'}
-const get=id=>id==='pack'?pack:catalog.find(p=>p.id===id)||digitalProducts.find(p=>p.id===id)||lookupSlot(id)
+const get=id=>id==='pack'?pack:listings.get(id)||catalog.find(p=>p.id===id)||digitalProducts.find(p=>p.id===id)||lookupSlot(id)
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
 let googleUser=null
 function localKey(key){return googleUser?key+'-'+googleUser.id:key}
@@ -27,7 +27,7 @@ const loadState=()=>({saved:[],bag:[],recent:[],orders:[],expires:0,left:0,...re
 let state=loadState()
 function save(){try{localStorage.setItem(localKey('mt-v1'),JSON.stringify(state))}catch{}}
 function entitled(p){return p.slot?state.orders.some(o=>o.ids.includes(p.id)):p.id==='pack'?state.expires>Date.now()&&state.left>0:state.orders.some(o=>o.ids.includes(p.id)&&o.at>Date.now()-86400000)}
-const usePack=p=>!p.slot&&p.price===1000&&entitled(pack)
+const usePack=p=>!p.live&&!p.slot&&p.price===1000&&entitled(pack)
 let offset=0,category='Semua',cleanup=()=>{},toastTimer
 const modal=$('#modal'),toast=$('#toast')
 function notify(msg){(modal.open?modal:document.body).append(toast);toast.hidden=false;toast.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,2400)}
@@ -105,7 +105,7 @@ function categoryList(){
 function productTile(p){
  const saved=state.saved.includes(p.id)
  return '<article class="tile product"><button data-action="open:'+p.id+'">'+productCover(p)+
- '<span class="product-kind">'+(p.section||p.cat) +'</span><strong>'+p.name+'</strong><small>'+(shelfSize(p)+' produk'+(printSamples[p.number]?' · SVG gratis':''))+'</small><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
+ '<span class="product-kind">'+(p.section||p.cat) +'</span><strong>'+p.name+'</strong><small>'+(realCount(p)+(forShelf(p).length?' produk':' kartu demo')+(printSamples[p.number]?' · SVG gratis':''))+'</small><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
  '<button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
 }
 
@@ -119,7 +119,7 @@ function render(){
  $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
  $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+(c===printCategory?icon('Shirt'):'')+c+'</button>').join('')
  const matches=inventory().filter(p=>category==='Semua'||(category===p.cat&&(!printSelect.value||slug(p.section)===printSelect.value))||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
- $('#grid').innerHTML=matches.slice(0,shown).map(p=>digital?productTile(p):tile(p,false)).join('')
+ $('#grid').innerHTML=matches.slice(0,shown).map(p=>digital?productTile(p):tile(p,false)).join('')||'<p>Belum ada produk di kategori ini.</p>'
  $('#more').hidden=matches.length<=shown
  const total=category==='Semua'&&!digital?'120 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
  $('#tally').textContent=(category===printCategory?'':category+' · ')+total
@@ -139,6 +139,8 @@ function list(products,remove='',empty='Belum ada produk di sini.'){
  return products.length?'<div class="list">'+products.map(p=>'<div class="item"><button data-action="open:'+p.id+'"><span class="square">'+icon(p.ic)+'</span><span><b>'+p.name+'</b><small>'+p.sub+'</small></span></button><strong>'+(p.digital?icon('ChevronRight'):money(p.price))+'</strong>'+(remove?round('Trash2',remove+':'+p.id,'Hapus '+p.name):'')+'</div>').join('')+'</div>':'<div class="empty">'+empty+'</div>'
 }
 function detail(p){
+ if(!p)return notify('Produk tidak tersedia.')
+ if(p.live)return shopDetail(p)
  if(p.slot)return slotDetail(p)
  if(p.digital)return openShelf(p)
  const owned=entitled(p),bundle=p.id==='pack',saved=state.saved.includes(p.id)
@@ -154,7 +156,7 @@ function search(){
  const item=digital&&lookupSlot(code)
  if(item){hits.innerHTML=list([item]);return}
  const tokens=normalize(q.value.trim()).split(/\s+/)
- const found=(digital?digitalProducts:[...catalog,pack]).filter(p=>{
+ const found=(digital?[...listings.values(),...digitalProducts]:[...catalog,pack]).filter(p=>{
   const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
   return tokens.every(t=>terms.includes(t))
  })
@@ -169,11 +171,15 @@ function search(){
 function bag(){
  state.bag=state.bag.filter(id=>get(id)&&!entitled(get(id))&&!usePack(get(id)));save();render()
  const ps=state.bag.map(get)
+ const real=ps.filter(p=>p.live),demo=ps.filter(p=>!p.live)
+ if(real.length&&demo.length)return show('Keranjang','<h3>Produk digital</h3>'+list(real,'remove')+button('Tinjau produk · '+money(real.reduce((a,p)=>a+p.price,0)),'checkout:real','green')+'<h3>Simulasi terpisah</h3>'+list(demo,'remove')+button('Tinjau simulasi','checkout:demo','alt'))
  show('Keranjang',list(ps,'remove','Keranjangmu masih kosong.')+(ps.length?'<div class="flex total"><span>Total</span>'+money(ps.reduce((a,p)=>a+p.price,0))+'</div>'+button('Tinjau pesanan','checkout:bag','green'):button('Jelajahi katalog','catalog')))
 }
 let pending=null
 function checkout(ids,after=null,direct=false){
  const ps=ids.map(get),sum=ps.reduce((a,p)=>a+p.price,0)
+ if(ps.length&&ps.every(p=>p.live))return shopReview(ps,direct)
+ if(ps.some(p=>p.live))return bag()
  if(!ps.length||ps.some(p=>p.slot&&entitled(p)))return bag()
  const notes=[
   ps.some(p=>p.slot)?'Kartu demo tidak berisi file dan tidak dikirim.':'',
@@ -184,7 +190,7 @@ function checkout(ids,after=null,direct=false){
  show('Tinjau pesanan','<div class="box"><strong>Simulasi pembayaran</strong><p>Tidak ada uang yang ditarik. Akses demo tersimpan di browser ini.</p></div>'+ps.map(p=>'<div class="flex"><b>'+p.name+'</b>'+money(p.price)+'</div>').join('')+'<div class="flex"><span>Biaya tambahan</span>Rp0</div><div class="flex total"><span>Total</span>'+money(sum)+'</div><p class="note">'+notes+'</p>'+button('Simulasikan bayar '+money(sum),'pay','green'),after?'resume':direct&&ps[0].slot?'open:'+ids[0]:'bag')
 }
 function pay(){
- if(!pending)return
+ if(!pending?.ids)return
  const {ids,after}=pending;pending=null
  if(ids.includes('pack')){state.left=10;state.expires=Date.now()+30*86400000}
  state.orders.unshift({at:Date.now(),ids});state.bag=state.bag.filter(id=>!ids.includes(id));save();render()
@@ -194,10 +200,11 @@ function pay(){
 function collection(){
  const owned=[pack,...catalog].filter(entitled)
  const purchased=[...new Set(state.orders.flatMap(o=>o.ids))].map(get).filter(p=>p?.slot)
- show('Koleksi',(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+(purchased.length?'<h3>Simulasi produk digital</h3>'+list(purchased):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get).filter(Boolean),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
+ show('Koleksi','<a class="action green" href="/dashboard/">Produk & unduhan Google Drive</a>'+(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+(purchased.length?'<h3>Simulasi produk digital</h3>'+list(purchased):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get).filter(Boolean),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
 }
 function account(){
- show(googleUser?'Akun Google':'Akun demo','<div class="flex"><div style="overflow-wrap:anywhere"><strong>'+esc(googleUser?.name||demoName())+'</strong>'+(googleUser?'<br><small>'+esc(googleUser.email)+'</small>':'')+'</div><button class="textlink" data-auth="logout">Keluar</button></div><p>Koleksi dan riwayat tersimpan di browser yang kamu gunakan. File kerja tetap di perangkat.</p>'+button('Koleksi saya','saved','alt')+button('Terakhir dipakai','recent','alt')+button('Paket Hemat'+(entitled(pack)?' · '+state.left+' tersisa':''),'pack','alt')+'<h3>Riwayat simulasi</h3>'+(state.orders.length?state.orders.map(o=>'<div class="box"><b>'+o.ids.map(id=>get(id).name).join(', ')+'</b><span class="note">'+new Date(o.at).toLocaleString('id-ID')+' · '+money(o.ids.reduce((s,id)=>s+get(id).price,0))+'</span></div>').join(''):'<p>Belum ada transaksi simulasi.</p>'))
+ const links=googleUser?'<div class="account-row"><a class="action green" href="/dashboard/">Koleksi & pesanan</a>'+(googleUser.role==='admin'?'<a class="action" href="/admin/">Kelola toko</a>':'')+'</div>':''
+ show(googleUser?'Akun Google':'Akun demo',links+'<div class="flex"><div style="overflow-wrap:anywhere"><strong>'+esc(googleUser?.name||demoName())+'</strong>'+(googleUser?'<br><small>'+esc(googleUser.email)+'</small>':'')+'</div><button class="textlink" data-auth="logout">Keluar</button></div><p>Koleksi dan riwayat tersimpan di browser yang kamu gunakan. File kerja tetap di perangkat.</p>'+button('Koleksi saya','saved','alt')+button('Terakhir dipakai','recent','alt')+button('Paket Hemat'+(entitled(pack)?' · '+state.left+' tersisa':''),'pack','alt')+'<h3>Riwayat simulasi</h3>'+(state.orders.length?state.orders.map(o=>'<div class="box"><b>'+o.ids.map(id=>get(id)?.name||'Tidak tersedia').join(', ')+'</b><span class="note">'+new Date(o.at).toLocaleString('id-ID')+' · '+money(o.ids.reduce((s,id)=>s+(get(id)?.price||0),0))+'</span></div>').join(''):'<p>Belum ada transaksi simulasi.</p>'))
 }
 function act(action){
  const [k,id]=action.split(':'),p=get(id)
@@ -214,7 +221,7 @@ function act(action){
  notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
  case 'search':search();break
  case 'account':if(googleUser||demoActive())account();else location.hash='login';break
- case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. Pilih jenis produk untuk melihat kartu demo dan mencoba keranjang. Contoh SVG gratis tersedia terpisah di bagian atas daftar tertentu.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
+ case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. Pilih jenis produk untuk melihat kartu demo dan mencoba keranjang. Contoh SVG gratis tersedia terpisah di bagian atas daftar tertentu.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Kartu demo dan alat memakai simulasi. Produk berbayar yang telah terbit memerlukan persetujuan admin. Buka Koleksi saya untuk tautan Google Drive.</p>'+button('Cari produk','search'));break
  case 'recent':show('Terakhir dipakai',list(state.recent.map(get),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
  case 'clear':state.recent=[];save();act('recent');break
  case 'pack':detail(pack);break
@@ -223,7 +230,8 @@ function act(action){
  case 'add':if(!entitled(p)&&!state.bag.includes(id))state.bag.push(id);save();bag();break
  case 'remove':state.bag=state.bag.filter(i=>i!==id);save();bag();break
  case 'bag':bag();break
- case 'checkout':checkout(id==='bag'?[...state.bag]:[id],null,id!=='bag');break
+ case 'order':submitOrder();break
+ case 'checkout':if(['real','demo'].includes(id)){checkout(state.bag.filter(i=>!!get(i)?.live===(id==='real')));break}checkout(id==='bag'?[...state.bag]:[id],null,id!=='bag');break
  case 'pay':pay();break
  case 'resume':pending?.after?.(false);pending=null;break
  case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break

@@ -32,7 +32,7 @@ test('Google callback, session and logout on workerd', async()=>{
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[options]}))
   try{
   const db=await mf.getD1Database('DB')
-  for(const stmt of readFileSync('migrations/0001_google.sql','utf8').split(';').filter(v=>v.trim()))await db.prepare(stmt).run()
+  for(const stmt of ['0001_google','0002_catalog'].map(f=>readFileSync('migrations/'+f+'.sql','utf8')).join('\n').split(';').filter(v=>v.trim()))await db.prepare(stmt).run()
   const call=(p,c='',method='GET')=>mf.dispatchFetch(origin+'/api/auth/'+p,{redirect:'manual',method,headers:{Cookie:c,Origin:origin}})
   const login=await call('google')
   params=new URL(login.headers.get('location')).searchParams
@@ -40,6 +40,66 @@ test('Google callback, session and logout on workerd', async()=>{
   assert.equal(cb.headers.get('location'),'/#home')
   const cookie=cb.headers.getSetCookie().find(x=>x.startsWith('__Host-mt_session')).split(';')[0]
   assert.equal((await (await call('session',cookie)).json()).user.name,'Example')
+  const session=cookie
+  const send=(path,c=session,method='GET',body,site=origin)=>mf.dispatchFetch(origin+'/api/'+path,{
+    redirect:'manual',method,headers:{Cookie:c,Origin:site,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined
+  })
+  const goods=await (await send('catalog','')).json()
+  assert.equal(goods.categories.length,11)
+  assert.equal(goods.subcategories.length,100)
+  assert.equal((await send('admin/store','')).status,401)
+  assert.equal((await send('admin/store')).status,403)
+  assert.equal((await send('admin/products',session,'POST',{role:'admin'})).status,403)
+  const admin='__Host-mt_session=local-admin'
+  await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?,?)').bind('worker-test','2','owner@example.org','Admin',1,1,'admin').run()
+  await db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(require('crypto').createHash('sha256').update('local-admin').digest('base64url'),'worker-test',9999999999).run()
+  const change=(table,body,method='POST')=>send('admin/'+table,admin,method,body)
+  assert.equal((await send('admin/categories',admin,'POST',{name:'X',position:1},'https://other.test')).status,403)
+  const {id:cat}=await (await change('categories',{name:'Test',position:55})).json()
+  assert.ok(cat)
+  const {id:sub}=await (await change('subcategories',{name:'Test',position:30,category_id:cat,format:'SVG'})).json()
+  assert.ok(sub)
+  assert.equal((await change('categories',{id:cat},'DELETE')).status,409)
+  const sample={name:'Test Shirt',position:5,subcategory_id:sub,description:'Demo',format:'SVG',price:3000,license:'Personal',status:'draft',drive_url:'https://drive.google.com/file/d/LocalExampleABC/view?resourcekey=sharedExample'}
+  assert.equal((await change('products',{...sample,drive_url:'https://example.org/file/d/LocalExampleABC/view'})).status,400)
+  const {id}=await (await change('products',sample)).json()
+  assert.ok(id)
+  assert.equal((await (await send('catalog','')).json()).products.length,0)
+  assert.equal((await send('orders',session,'POST',{product_id:id,price:3000,revision:1})).status,409)
+  const live={...sample,id,revision:1,status:'published'}
+  assert.equal((await change('products',live,'PUT')).status,200)
+  assert.equal((await change('products',live,'PUT')).status,409)
+  const catalog=await (await send('catalog','')).json()
+  assert.equal(catalog.products.length,1)
+  assert.ok(!JSON.stringify(catalog).includes('LocalExampleABC'))
+  const access='download/'+id
+  assert.equal((await send(access,'')).status,401)
+  assert.equal((await send(access)).status,403)
+  const order={product_id:id,price:3000,revision:2,status:'approved',role:'admin'}
+  assert.equal((await send('orders',session,'POST',{...order,price:0})).status,409)
+  const result=await (await send('orders',session,'POST',order)).json()
+  assert.equal(result.status,'pending')
+  assert.equal((await send(access)).status,403)
+  assert.equal((await (await send('orders',session,'POST',order)).json()).id,result.id)
+  const approval={...(await (await send('admin/store',admin)).json()).orders[0],status:'approved'}
+  assert.equal((await send('admin/orders',session,'PUT',approval)).status,403)
+  assert.equal((await change('orders',approval,'PUT')).status,200)
+  const link=await send(access)
+  assert.equal(link.status,302)
+  assert.equal(link.headers.get('location'),'https://drive.google.com/uc?export=download&id=LocalExampleABC&resourcekey=sharedExample')
+  assert.equal((await send(access,admin)).status,403)
+  const library=await (await send('library')).json()
+  assert.equal(library.orders[0].status,'approved')
+  assert.ok(!JSON.stringify(library).includes('LocalExampleABC'))
+  assert.equal((await change('products',{id,revision:2},'DELETE')).status,409)
+  assert.equal((await change('orders',{...library.orders[0],status:'revoked'},'PUT')).status,200)
+  assert.equal((await send(access)).status,403)
+  assert.equal((await send('orders',session,'POST',order)).status,409)
+  const {id:free}=await (await change('products',{...sample,status:'published',position:2,price:0,drive_url:'https://drive.google.com/drive/u/0/folders/FolderExample123'})).json()
+  assert.equal((await (await send('orders',session,'POST',{product_id:free,price:0,revision:1})).json()).status,'approved')
+  assert.equal((await send('download/'+free)).headers.get('location'),'https://drive.google.com/drive/folders/FolderExample123')
+  const {id:unused}=await (await change('products',{...sample,position:3})).json()
+  assert.equal((await change('products',{id:unused,revision:1},'DELETE')).status,200)
   assert.equal((await call('logout',cookie,'POST')).status,200)
   assert.equal((await (await call('session',cookie)).json()).user,null)
   

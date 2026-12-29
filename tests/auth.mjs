@@ -7,7 +7,7 @@ import {makeWorker} from '../worker/index.mjs'
 
 const origin='https://example.test'
 const db=new DatabaseSync(':memory:')
-db.exec(readFileSync('migrations/0001_google.sql','utf8'))
+db.exec(['0001_google','0002_catalog'].map(f=>readFileSync('migrations/'+f+'.sql','utf8')).join('\n'))
 const env={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test-only',DB:{
   prepare(sql){return {bind(...args){
     const stmt=db.prepare(sql)
