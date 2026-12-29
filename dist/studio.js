@@ -246,7 +246,7 @@ D(73,[C('Menu,total,pemesan dipisahkan |','Nasi,35000,Ana|Raka\nKopi,13000,Raka'
  let total=Math.round(sum([...m.values()]))+p+f-d
  return report(['Nama','Bayar Rp'],allocation([...m.keys()],[...m.values()],total),'Total '+rp(total)+' · Biaya tambahan proporsional')})
 D(74,[T('Bulan YYYY-MM','2026-12'),A('Tanggal,kategori,keterangan,nominal negatif untuk pengeluaran · boleh kosong',''),S('Tindakan','Lihat','Tambahkan ke perangkat','Ganti bulan dengan input')],(m,s,op)=>{
- check(/^\d{4}-\d{2}$/.test(m));let key='mt-cash-'+m,r=JSON.parse(localStorage.getItem(key)||'[]')
+ check(/^\d{4}-\d{2}$/.test(m));let key=typeof localKey==='function'?localKey('mt-cash-'+m):'mt-cash-'+m,r=JSON.parse(localStorage.getItem(key)||'[]')
  if(op!=='Lihat'){let a=s.trim()?rowData(s,4):[];for(let [d,,,v]of a){dateNo(d);check(d.startsWith(m),'Tanggal di luar bulan.');num(v)}
  if(!a.length&&r.length)throw Error('Isi transaksi dahulu agar catatan lama tidak kosong.')
  r=op==='Tambahkan ke perangkat'?[...r,...a]:a;localStorage.setItem(key,JSON.stringify(r))}

@@ -4,7 +4,7 @@ Etalase web dengan 120 alat browser dan satu permainan memori. Seluruh pemrosesa
 
 ## Menjalankan secara lokal
 
-Gunakan server statis dari direktori proyek.
+Untuk pratinjau tanpa Google, gunakan server statis dari direktori proyek.
 
 ```sh
 python3 -m http.server 8000 --directory dist
@@ -18,13 +18,16 @@ Buka [halaman lokal](http://localhost:8000/). Modul PDF.js beserta worker membut
 - [main.js](dist/main.js) mengatur etalase, koleksi, pencarian, keranjang, dan simulasi transaksi.
 - [studio.js](dist/studio.js) berisi 115 definisi alat, formulir, validasi, pratinjau, pencetakan, serta ekspor lokal.
 - [tools.js](dist/tools.js) menyediakan utilitas CSV, XLSX, ZIP dan editor awal untuk 002, 016, 032, 037 dan 090.
-- [auth.js](dist/auth.js) menyediakan simulasi akun. Tidak ada backend login, sesi terverifikasi, transaksi sungguhan, pengiriman email, atau OAuth. Jangan memakai kata sandi asli.
+- [auth.js](dist/auth.js) menghubungkan tombol masuk dan daftar ke Google. Form email, OTP dan pembayaran masih berupa simulasi. Gunakan data fiktif di form email.
+- [worker/index.mjs](worker/index.mjs) mengelola callback OpenID Connect dan sesi D1. Browser hanya menerima cookie sesi HttpOnly. Koleksi dan catatan kas disimpan lokal per akun tanpa sinkronisasi antarperangkat.
 
 ## Pengujian
 
 Jalankan pemeriksaan fungsi dengan Node.js 24. Untuk pengujian browser, gunakan salinan kerja lokal dengan FFmpeg dan Bash. Jangan menerbitkan berkas uji.
 
 ```sh
+npm ci
+node --test tests/auth.mjs
 node tests/smoke.cjs
 bash tests/stage.sh
 python3 -m http.server 8000 --directory dist
@@ -40,13 +43,24 @@ Pengujian menjalankan contoh per alat, memeriksa formulir dan keluaran dasar, se
 
 ## Cloudflare Workers
 
-Direktori publik hanya dist. Konfigurasi Workers Static Assets ada di [wrangler.jsonc](wrangler.jsonc). Untuk rilis berikutnya dari lingkungan yang sudah masuk ke akun Cloudflare yang sesuai, setelah membersihkan berkas uji jalankan perintah berikut.
+Situs produksi ada di [MintTuck](https://minttuck.ekoalem55.workers.dev/). Daftarkan alamat berikut sebagai Authorized redirect URI untuk klien Google bertipe aplikasi web.
+
+`https://minttuck.ekoalem55.workers.dev/api/auth/google/callback`
+
+Masuk dan daftar menggunakan `GET /api/auth/google`. Worker menukar kode dengan PKCE dan memverifikasi ID token Google sebelum membuat atau memperbarui akun berdasarkan subjek Google. Sesi berlaku tujuh hari. D1 menyimpan hash pengenal sesi. Status tersedia melalui `GET /api/auth/session` dan sesi dicabut melalui `POST /api/auth/logout` dari origin aplikasi.
+
+Konfigurasi publik dan binding DB ada di [wrangler.jsonc](wrangler.jsonc). Saat mengganti domain, perbarui APP_ORIGIN, daftar origin di dist/auth.js dan URI di Google Console. Simpan GOOGLE_CLIENT_SECRET di Workers Secrets. Saat mengganti secret, jalankan `npx wrangler secret put GOOGLE_CLIENT_SECRET` lalu masukkan nilai melalui prompt. Jangan simpan nilainya di Git atau di dist.
+
+Untuk rilis berikutnya, bersihkan berkas uji dari dist, pastikan Wrangler sudah terhubung ke akun Cloudflare yang sesuai, kemudian jalankan perintah berikut.
 
 ```sh
+npm ci
+node --test tests/auth.mjs
+npx wrangler d1 migrations apply minttuck-auth --remote
 npx wrangler deploy
 ```
 
-Pembaruan GitHub dan deployment manual Workers berjalan terpisah. Untuk autentikasi sungguhan, tambahkan endpoint dan penyimpanan sesi di server terlebih dahulu. Simpan rahasia hanya di konfigurasi server.
+Pembaruan GitHub dan deployment Workers berjalan terpisah. Tes autentikasi memakai kunci sementara, respons Google simulasi dan SQLite di memori. Untuk uji lengkap, gunakan akun Google melalui halaman masuk produksi.
 
 ## Batas prototipe
 

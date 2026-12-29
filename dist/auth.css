@@ -51,3 +51,7 @@ body.auth-open{padding:0;background:radial-gradient(ellipse 96% 390px at 85% 4%,
 .authcard[data-page=register] .meter{margin-top:0}
 @media(max-width:755px){.authcard>h1+.demo-note,.authcard[data-page=register]>h1+.demo-note{margin-top:19px;padding:9px 11px}.authcard[data-page=register] form{gap:11px}.authcard[data-page=register] .labelrow{margin-bottom:5px}.authcard[data-page=register] .authswitch{margin-top:12px}.authcard[data-page=register] .authline{margin:12px 0}.authcard[data-page=register] .authfield .fieldbox input:not([type=checkbox]){height:44px}}
 @media(max-width:363px){.demo-note span{min-width:120px}.demo-note button.link{font-size:.8rem}.demo-note{font-size:.8rem}.authcard .google{font-size:.93rem}.authcard>h1+.demo-note{padding-inline:8px}}
+
+.authcard .google{margin-top:20px}
+.authcard .authline+.demo-note{margin:0 0 16px;padding:9px 14px}
+.authcard [role=alert]{background:#fff0eb;color:#7b2c14}

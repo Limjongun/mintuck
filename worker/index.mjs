@@ -1,0 +1,106 @@
+import {createRemoteJWKSet, jwtVerify, base64url} from 'jose'
+
+const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
+const FLOW = '__Host-mt_flow', SESSION = '__Host-mt_session'
+const TTL = 7 * 86400, FLOW_TTL = 600
+const callback = '/api/auth/google/callback'
+const now = () => Math.floor(Date.now()/1000)
+const random = () => base64url.encode(crypto.getRandomValues(new Uint8Array(32)))
+const hash = async text => base64url.encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))))
+const headers = {'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer', 'X-Content-Type-Options':'nosniff'}
+const json = (body,status=200) => Response.json(body,{headers,status})
+const cookie = (key,value,age) => key+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax'
+function readCookie(req,key){
+  const pair = (req.headers.get('Cookie')||'').split(';').find(v=>v.trim().startsWith(key+'='))
+  return pair?.trim().slice(key.length+1) || ''
+}
+function redirect(location,...cookies){
+  const h = new Headers({...headers,Location:location})
+  for(const c of cookies) h.append('Set-Cookie',c)
+  return new Response(null,{status:302,headers:h})
+}
+const clearFlow = cookie(FLOW,'',0)
+const failure = reason => redirect('/#login?error='+reason,clearFlow)
+
+async function start(env){
+  const state = random(), nonce = random(), verifier = random()
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+  url.search = new URLSearchParams({
+    client_id:env.GOOGLE_CLIENT_ID, redirect_uri:env.APP_ORIGIN+callback,
+    response_type:'code', scope:'openid email profile', state, nonce,
+    code_challenge:await hash(verifier), code_challenge_method:'S256', prompt:'select_account'
+  })
+  return redirect(url.href,cookie(FLOW,[state,nonce,verifier,now()].join('.'),FLOW_TTL))
+}
+
+async function complete(req,env,params,keys,send){
+  const [state,nonce,verifier,time] = readCookie(req,FLOW).split('.')
+  const age = now()-Number(time)
+  if(!state || state!==params.get('state') || !nonce || !verifier ||
+     !Number.isInteger(age) || age<0 || age>=FLOW_TTL) return failure('expired')
+  if(params.has('error')) return failure(params.get('error')==='access_denied'?'cancelled':'failed')
+  const code = params.get('code')
+  if(!code) return failure('failed')
+  const response = await send('https://oauth2.googleapis.com/token',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+    body:new URLSearchParams({
+      client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,
+      code,code_verifier:verifier,grant_type:'authorization_code',redirect_uri:env.APP_ORIGIN+callback
+    })
+  })
+  if(!response.ok) return failure('failed')
+  const {id_token} = await response.json()
+  const {payload:p} = await jwtVerify(id_token,keys,{
+    algorithms:['RS256'], issuer:['https://accounts.google.com','accounts.google.com'],
+    audience:env.GOOGLE_CLIENT_ID, requiredClaims:['exp','iat','nonce','sub','email'],maxTokenAge:'10m',clockTolerance:10
+  })
+  if(p.nonce!==nonce || p.email_verified!==true || typeof p.email!=='string' || !p.email ||
+     typeof p.sub!=='string' || !p.sub || (p.azp && p.azp!==env.GOOGLE_CLIENT_ID)) return failure('failed')
+
+  const name = (typeof p.name==='string' && p.name.trim() || p.email).slice(0,120)
+  const token = random(), db = env.DB, t = now()
+  const statements = [
+    db.prepare('INSERT INTO users(id,google_sub,email,name,created_at,last_login) VALUES(?,?,?,?,?,?) '+
+      'ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name,last_login=excluded.last_login')
+      .bind(crypto.randomUUID(),p.sub,p.email,name,t,t),
+    db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(t)
+  ]
+  const previous = readCookie(req,SESSION)
+  if(previous) statements.push(db.prepare('DELETE FROM sessions WHERE digest=?').bind(await hash(previous)))
+  statements.push(db.prepare('INSERT INTO sessions(digest,user_id,expires_at) SELECT ?,id,? FROM users WHERE google_sub=?')
+    .bind(await hash(token),t+TTL,p.sub))
+  await db.batch(statements)
+  return redirect('/#home',clearFlow,cookie(SESSION,token,TTL))
+}
+
+export function makeWorker(keys=googleKeys,send=fetch){
+  return {async fetch(req,env){
+    const url = new URL(req.url), path = url.pathname
+    if(!path.startsWith('/api/')) return env.ASSETS.fetch(req)
+    if(url.origin!==env.APP_ORIGIN) return json({error:'origin'},403)
+    const logout = path==='/api/auth/logout'
+    if(req.method!==(logout?'POST':'GET')) return json({error:'method'},405)
+    try{
+      const token = readCookie(req,SESSION)
+      if(path==='/api/auth/session'){
+        const user = token ? await env.DB.prepare('SELECT u.id,u.email,u.name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires_at>?')
+          .bind(await hash(token),now()).first() : null
+        return json({user})
+      }
+      if(logout){
+        if(req.headers.get('Origin')!==env.APP_ORIGIN) return json({error:'origin'},403)
+        if(token) await env.DB.prepare('DELETE FROM sessions WHERE digest=?').bind(await hash(token)).run()
+        const res = json({user:null})
+        res.headers.append('Set-Cookie',cookie(SESSION,'',0))
+        res.headers.append('Set-Cookie',clearFlow)
+        return res
+      }
+      if(path!=='/api/auth/google' && path!==callback) return json({error:'not_found'},404)
+      if(!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.DB) return failure('unavailable')
+      return path===callback ? await complete(req,env,url.searchParams,keys,send) : await start(env)
+    }catch{
+      return path===callback ? failure('failed') : json({error:'unavailable'},503)
+    }
+  }}
+}
+export default makeWorker()

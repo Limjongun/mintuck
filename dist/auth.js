@@ -1,15 +1,55 @@
-/* Prototype only. No identity provider or mail service is connected.
-   No password, name, email, or verification code is written to storage. */
+/* Google identity is server-verified. Email forms are local demonstrations. */
+const authErrors=new Map([
+ ['cancelled','Login Google dibatalkan. Kamu bisa mencoba lagi.'],
+ ['expired','Sesi masuk telah berakhir. Silakan mulai lagi.'],
+ ['unavailable','Login Google belum tersedia. Coba lagi nanti.'],
+ ['failed','Login Google gagal. Silakan coba lagi.']
+])
+const serverAuth=location.origin==='https://minttuck.ekoalem55.workers.dev'||['localhost','127.0.0.1'].includes(location.hostname)
+let sessionCheck=0
+function setUser(user){
+ const changed=googleUser?.id!==user?.id
+ googleUser=user
+ if(user)session(false)
+ if(changed){
+  if(modal.open)modal.close()
+  state=loadState()
+  render()
+ }
+ displayAccount()
+ if(user&&page)go('home',true)
+}
+async function syncUser(){
+ if(!serverAuth)return
+ const check=++sessionCheck
+ try{
+  const res=await fetch('/api/auth/session',{cache:'no-store'})
+  if(!res.ok)return
+  const {user}=await res.json()
+  if(check===sessionCheck)setUser(user)
+ }catch{}
+}
+async function signOut(b){
+ b.disabled=true
+ ++sessionCheck
+ if(googleUser){
+  try{
+   const res=await fetch('/api/auth/logout',{method:'POST'})
+   if(!res.ok)throw Error()
+  }catch{b.disabled=false;notify('Gagal keluar. Periksa koneksi dan coba lagi.');return}
+ }
+ modal.close();session(false);clearFlow();setUser(null);go('login')
+}
 const access=$('#access'),authCard=$('#authCard')
 let mockSession=false,alias='',flow={},page='',ticker=0,otpExpires=0,cooldown=0,mockPin=''
-const routes=['login','register','forgot','verify','reset','registered','changed','google']
+const routes=['login','register','forgot','verify','reset','registered','changed']
 function demoActive(){try{return mockSession||sessionStorage.getItem('mt-demo')==='1'||localStorage.getItem('mt-demo')==='1'}catch{return mockSession}}
 function demoName(){return alias||'Pengguna MintTuck'}
 function displayAccount(){
- const entry=$('#entry'),active=demoActive()
+ const entry=$('#entry'),active=!!googleUser||demoActive()
  entry.classList.toggle('logged',active)
- entry.innerHTML=active?esc(demoName().split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase()):icon('UserRound')+'<span>Masuk</span>'
- entry.setAttribute('aria-label',active?'Akun demo':'Masuk')
+ entry.innerHTML=active?esc((googleUser?.name||demoName()).split(/\s+/).slice(0,2).map(v=>v[0]).join('').toUpperCase()):icon('UserRound')+'<span>Masuk</span>'
+ entry.setAttribute('aria-label',googleUser?'Akun Google':active?'Akun demo':'Masuk')
 }
 function session(active,persist=false){
  mockSession=active
@@ -40,7 +80,7 @@ const submit=t=>'<button type="submit" class="authsubmit">'+t+'</button>'
 const link=(route,t)=>'<a href="#'+route+'" class="link">'+t+'</a>'
 const back=(route,t)=>'<a href="#'+route+'" class="aux">'+icon('ChevronLeft')+t+'</a>'
 const badge=(i,ok=false)=>'<div class="authbadge '+(ok?'ok':'')+'">'+icon(i)+'</div>'
-const demoHint=()=>'<div class="demo-note"><span><strong>Mode demo</strong><br>Gunakan data fiktif.</span><button type="button" class="link" data-auth="sample">Isi data contoh</button></div>'
+const demoHint=()=>'<div class="demo-note"><span><strong>Demo email</strong><br>Gunakan data fiktif.</span><button type="button" class="link" data-auth="sample">Isi data contoh</button></div>'
 const emailField=()=>field('loginEmail','Email','email','Mail','nama@contoh.com',flow.email||'')
 const termsLink='<button type="button" class="link" data-auth="terms">Ketentuan</button> dan <button type="button" class="link" data-auth="privacy">Kebijakan Privasi</button>'
 function passwords(){
@@ -49,8 +89,8 @@ function passwords(){
  field('confirm','Konfirmasi kata sandi','password','Lock','Ulangi sandi')
 }
 function primary(signup){
- return '<h1 id="authHeading" tabindex="-1">'+(signup?'Buat akun':'Selamat datang')+'</h1>'+demoHint()+
- '<button class="google" data-auth="google">'+brandG+'Lanjutkan dengan Google</button><div class="authline">atau '+(signup?'daftar':'masuk')+' dengan email</div>'+
+ return '<h1 id="authHeading" tabindex="-1">'+(signup?'Buat akun':'Selamat datang')+'</h1>'+(flow.message?'<div class="demo-note" role="alert">'+esc(flow.message)+'</div>':'')+
+ '<button class="google" data-auth="google">'+brandG+'Lanjutkan dengan Google</button><div class="authline">atau '+(signup?'daftar':'masuk')+' dengan email</div>'+demoHint()+
  '<form novalidate autocomplete="off">'+(signup?field('fullName','Nama lengkap','text','UserRound','Nama kamu',flow.name||''):'')+emailField()+
  (signup?passwords().replace('Kata sandi baru','Kata sandi')+'<div class="authfield"><div class="agree"><input id="agree" type="checkbox" required aria-label="Setujui ketentuan dan kebijakan privasi" aria-describedby="agreeError"><span>Saya menyetujui '+termsLink+'.</span></div><div class="autherr" id="agreeError" aria-live="polite"></div></div>':
  field('pass','Kata sandi','password','Lock','Kata sandi demo')+'<div class="between"><label class="agree"><input type="checkbox" id="remember">Ingat saya</label>'+link('forgot','Lupa kata sandi?')+'</div>')+
@@ -66,11 +106,12 @@ function buildPage(){
  case 'reset':return badge('KeyRound')+heading('Atur kata sandi','Buat kata sandi contoh untuk '+esc(flow.email)+'.')+'<form novalidate autocomplete="off">'+passwords()+submit('Simpan kata sandi')+'</form>'+demoHint()
  case 'registered':return badge('CircleCheckBig',true)+heading('Akun demo siap','Email contoh berhasil diverifikasi. Kamu bisa mencoba koleksi dan melihat riwayat di perangkat ini.')+'<button class="authsubmit" data-auth="start">Masuk ke MintTuck</button>'
  case 'changed':return badge('CircleCheckBig',true)+heading('Simulasi selesai','Alur atur ulang berhasil dicoba. Tidak ada kata sandi yang disimpan atau diubah.')+'<a class="authsubmit" href="#login">Kembali ke masuk</a>'
- case 'google':return back(flow.from||'login','Kembali')+badge('UserRound')+heading('Masuk dengan Google','Google belum terhubung. Kamu bisa mencoba alur masuk dengan profil demo MintTuck.')+'<div class="fakeuser"><span class="round">'+icon('UserRound')+'</span><div><strong>Pengguna demo</strong><small>demo@example.com</small></div></div><button class="authsubmit" data-auth="mockgoogle">Lanjutkan sebagai demo</button><p class="authswitch">Tidak ada akses ke akun Google kamu.</p>'
+
  }
 }
 function routeAuth(){
- let route=location.hash.slice(1)
+ let [route,query]=location.hash.slice(1).split('?')
+ if(googleUser&&routes.includes(route))return go('home',true)
  if(!routes.includes(route)){
   const leaving=page!==''
   page='';clearFlow();access.hidden=true;$('#shop').hidden=false;document.body.classList.remove('auth-open')
@@ -84,7 +125,8 @@ function routeAuth(){
  if(route==='registered'&&(!flow.verified||flow.from!=='register'))return go('register',true)
  if(route==='changed'&&!flow.changed)return go('login',true)
  if(['login','register','forgot'].includes(route)){
-   flow={email:flow.email||'',name:flow.name||''};mockPin=''
+   flow={email:flow.email||'',name:flow.name||'',message:authErrors.get(new URLSearchParams(query).get('error'))};mockPin=''
+   if(query)history.replaceState(null,'','#'+route)
  }
  clearInterval(ticker);page=route
  $('#shop').hidden=true;access.hidden=false;document.body.classList.add('auth-open')
@@ -160,8 +202,9 @@ document.addEventListener('click',e=>{
  case 'eye':{
  const t=b.previousElementSibling,visible=t.type==='password';t.type=visible?'text':'password'
  b.setAttribute('aria-pressed',String(visible));b.setAttribute('aria-label',(visible?'Sembunyikan ':'Tampilkan ')+t.labels[0].textContent.toLowerCase());b.innerHTML=icon(visible?'EyeOff':'Eye');t.focus();break}
- case 'google':flow.from=page;go('google');break
- case 'mockgoogle':finish('Pengguna Demo',false);break
+ case 'google':
+  if(!serverAuth){notify('Buka MintTuck di Workers untuk masuk dengan Google.');break}
+  location.assign('/api/auth/google');break
  case 'sample':{
  const values={fullName:'Nara Putri',loginEmail:'demo@example.com',pass:'Contoh2026!',confirm:'Contoh2026!'}
  for(const [id,v] of Object.entries(values)){let t=$('#'+id);if(t){t.value=v;t.dispatchEvent(new Event('input',{bubbles:true}))}}
@@ -169,15 +212,18 @@ document.addEventListener('click',e=>{
  case 'fillcode':$('#pin').value=mockPin;pinDisplay();error('pin','');$('#pin').focus();break
  case 'send':if(Date.now()>=cooldown){issue();routeAuth();notify('Kode demo baru siap digunakan.')}break
  case 'start':finish(flow.name,false);break
- case 'logout':modal.close();session(false);clearFlow();go('login');break
- case 'terms':show('Ketentuan demo','<p>Gunakan data contoh saat mencoba MintTuck. Semua pendaftaran, pembayaran, dan paket adalah simulasi. Tidak ada akun produksi atau tagihan yang dibuat.</p><p>Gunakan hanya berkas yang berhak kamu proses. Simpan hasilnya sebelum menutup alat.</p>'+button('Kembali','close'));break
- case 'privacy':show('Privasi demo','<p>Form ini tidak mengirim nama, email, atau kata sandi ke layanan akun. Nama dan email hanya digunakan sementara untuk pratinjau. Kata sandi tidak disimpan.</p><p>Browser menyimpan penanda sesi demo, riwayat alat, koleksi dan transaksi contoh secara lokal. Ingat saya mempertahankan sesi setelah browser ditutup. Keluar menghapus penanda sesi, sedangkan koleksi lokal tetap tersedia di perangkat ini.</p>'+button('Kembali','close'));break
- case 'help':show('Bantuan akun','<p>Pilih <b>Isi data contoh</b> untuk mencoba halaman ini. Saat mendaftar, gunakan enam digit yang ditampilkan di bawah kolom verifikasi.</p><p>Akses Google dan pengiriman email belum aktif. Untuk keluar dari sesi demo, pilih inisial di kanan atas toko lalu Keluar.</p>'+button('Kembali','close'));break
+ case 'logout':signOut(b);break
+ case 'terms':show('Ketentuan','<p>Masuk dengan Google akan membuat akun saat pertama kali digunakan. Pendaftaran email, pembayaran dan paket masih berupa simulasi.</p><p>Gunakan hanya berkas yang berhak kamu proses. Simpan hasil sebelum menutup alat.</p>'+button('Kembali','close'));break
+ case 'privacy':show('Privasi','<p>Saat kamu masuk melalui Google, MintTuck menyimpan ID Google, nama, email terverifikasi, dan waktu masuk di Cloudflare D1. Cookie sesi berlaku tujuh hari atau sampai kamu keluar.</p><p>Koleksi, catatan kas, riwayat dan transaksi contoh tetap tersimpan secara lokal setelah keluar. Hapus data situs untuk membersihkannya dari perangkat. Form email hanya untuk demo. Gunakan data fiktif.</p>'+button('Kembali','close'));break
+ case 'help':show('Bantuan akun','<p>Pilih <b>Lanjutkan dengan Google</b> untuk membuat akun atau masuk. Untuk keluar, pilih inisial di kanan atas toko lalu Keluar.</p><p>Untuk mencoba demo email, pilih Isi data contoh. Kode verifikasi akan tampil di layar.</p>'+button('Kembali','close'));break
+
  }
 })
 window.addEventListener('hashchange',routeAuth)
 window.addEventListener('storage',displayAccount)
 window.addEventListener('pagehide',()=>{if(page){clearFlow();authCard.replaceChildren()}})
-window.addEventListener('pageshow',e=>{if(e.persisted)routeAuth()})
+window.addEventListener('pageshow',e=>{if(e.persisted){routeAuth();syncUser()}})
 routeAuth()
 
+syncUser()
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncUser()})

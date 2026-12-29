@@ -20,9 +20,12 @@ const catalog=combine([
 const pack={id:'pack',name:'Paket Hemat',price:5000,img:null,ic:'Package',sub:'10 ekspor · 30 hari',desc:'Dapatkan 10 kali ekspor untuk Cek motif dan Bandingkan harga selama 30 hari. Tanpa perpanjangan otomatis. Ekspor jersey dibeli terpisah.'}
 const get=id=>id==='pack'?pack:catalog.find(p=>p.id===id)
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
-const read=()=>{try{return JSON.parse(localStorage.getItem('mt-v1'))||{}}catch{return {}}}
-const state={saved:[],bag:[],recent:[],orders:[],expires:0,left:0,...read()}
-function save(){try{localStorage.setItem('mt-v1',JSON.stringify(state))}catch{}}
+let googleUser=null
+function localKey(key){return googleUser?key+'-'+googleUser.id:key}
+const read=()=>{try{return JSON.parse(localStorage.getItem(localKey('mt-v1')))||{}}catch{return {}}}
+const loadState=()=>({saved:[],bag:[],recent:[],orders:[],expires:0,left:0,...read()})
+let state=loadState()
+function save(){try{localStorage.setItem(localKey('mt-v1'),JSON.stringify(state))}catch{}}
 function entitled(p){return p.id==='pack'?state.expires>Date.now()&&state.left>0:state.orders.some(o=>o.ids.includes(p.id)&&o.at>Date.now()-86400000)}
 const usePack=p=>p.price===1000&&entitled(pack)
 let offset=0,category='Semua',cleanup=()=>{},toastTimer
@@ -97,7 +100,7 @@ function collection(){
  show('Koleksi',(owned.length?'<h3>Akses aktif</h3>'+list(owned):'')+'<h3>Disimpan</h3>'+list(state.saved.map(get),'unsave','Ketuk ikon penanda di produk untuk menyimpannya.')+button('Jelajahi katalog','catalog','alt'))
 }
 function account(){
- show('Akun demo','<div class="flex"><strong>'+esc(demoName())+'</strong><button class="textlink" data-auth="logout">Keluar</button></div><p>Koleksi dan riwayat tersimpan di browser yang kamu gunakan. File kerja tetap di perangkat.</p>'+button('Koleksi saya','saved','alt')+button('Terakhir dipakai','recent','alt')+button('Paket Hemat'+(entitled(pack)?' · '+state.left+' tersisa':''),'pack','alt')+'<h3>Riwayat simulasi</h3>'+(state.orders.length?state.orders.map(o=>'<div class="box"><b>'+o.ids.map(id=>get(id).name).join(', ')+'</b><span class="note">'+new Date(o.at).toLocaleString('id-ID')+' · '+money(o.ids.reduce((s,id)=>s+get(id).price,0))+'</span></div>').join(''):'<p>Belum ada transaksi simulasi.</p>'))
+ show(googleUser?'Akun Google':'Akun demo','<div class="flex"><div style="overflow-wrap:anywhere"><strong>'+esc(googleUser?.name||demoName())+'</strong>'+(googleUser?'<br><small>'+esc(googleUser.email)+'</small>':'')+'</div><button class="textlink" data-auth="logout">Keluar</button></div><p>Koleksi dan riwayat tersimpan di browser yang kamu gunakan. File kerja tetap di perangkat.</p>'+button('Koleksi saya','saved','alt')+button('Terakhir dipakai','recent','alt')+button('Paket Hemat'+(entitled(pack)?' · '+state.left+' tersisa':''),'pack','alt')+'<h3>Riwayat simulasi</h3>'+(state.orders.length?state.orders.map(o=>'<div class="box"><b>'+o.ids.map(id=>get(id).name).join(', ')+'</b><span class="note">'+new Date(o.at).toLocaleString('id-ID')+' · '+money(o.ids.reduce((s,id)=>s+get(id).price,0))+'</span></div>').join(''):'<p>Belum ada transaksi simulasi.</p>'))
 }
 function act(action){
  const [k,id]=action.split(':'),p=get(id)
@@ -113,7 +116,7 @@ function act(action){
  if(k==='unsave')collection();else if(modal.open)detail(p)
  notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
  case 'search':search();break
- case 'account':if(demoActive())account();else location.hash='login';break
+ case 'account':if(googleUser||demoActive())account();else location.hash='login';break
  case 'help':show('Bantuan','<h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Alat memproses file di browser. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Semua pembayaran di prototipe ini berupa simulasi. Tidak ada tagihan atau perpanjangan otomatis.</p>'+button('Cari produk','search'));break
  case 'recent':show('Terakhir dipakai',list(state.recent.map(get),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
  case 'clear':state.recent=[];save();act('recent');break
