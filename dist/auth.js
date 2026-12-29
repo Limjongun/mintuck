@@ -3,6 +3,11 @@ const authErrors=new Map([
  ['cancelled','Login Google dibatalkan. Kamu bisa mencoba lagi.'],
  ['expired','Sesi masuk telah berakhir. Silakan mulai lagi.'],
  ['unavailable','Login Google belum tersedia. Coba lagi nanti.'],
+ ['exchange','MintTuck belum bisa terhubung ke Google. Coba lagi sebentar.'],
+ ['client','Google menolak konfigurasi aplikasi. Hubungi pengelola MintTuck.'],
+ ['grant','Kode dari Google sudah tidak berlaku. Mulai lagi dari tombol di bawah.'],
+ ['identity','Identitas akun Google belum bisa diverifikasi. Silakan masuk lagi.'],
+ ['storage','Sesi belum bisa disimpan. Coba lagi sebentar.'],
  ['failed','Login Google gagal. Silakan coba lagi.']
 ])
 const serverAuth=location.origin==='https://minttuck.ekoalem55.workers.dev'||['localhost','127.0.0.1'].includes(location.hostname)

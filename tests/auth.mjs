@@ -17,7 +17,8 @@ const env={APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test-
 }}
 const {publicKey,privateKey}=await generateKeyPair('RS256')
 let authorization,claims,exchanges=0
-const app=makeWorker(publicKey,async (url,{body})=>{
+const app=makeWorker(publicKey,async (url,{body,redirect})=>{
+  assert.equal(redirect,'manual')
   exchanges++
   assert.equal(url,'https://oauth2.googleapis.com/token')
   assert.equal(body.get('redirect_uri'),origin+'/api/auth/google/callback')
@@ -58,7 +59,7 @@ test('State, expiry, cancellation and missing cookie block token exchange',async
 test('Reject invalid Google claims',async()=>{
   for(const bad of [{nonce:'other'},{aud:'wrong'},{iss:'wrong'},{email_verified:false},{azp:'wrong'}]){
     claims=bad
-    assert.equal((await complete(await start())).headers.get('location'),'/#login?error=failed')
+    assert.equal((await complete(await start())).headers.get('location'),'/#login?error=identity')
   }
   assert.equal(db.prepare('SELECT count(*) n FROM users').get().n,0)
 })
@@ -91,4 +92,19 @@ test('New and returning user, session rotation, logout and expiry',async()=>{
   await login('Three')
   db.exec('UPDATE sessions SET expires_at=1')
   assert.equal(await profile(session),null)
+})
+
+test('Token exchange never follows redirects or exposes the response body',async()=>{
+  const c=await start()
+  for(const [status,reason,expected] of [[307,'redirect','exchange'],[400,'invalid_grant','grant'],[401,'invalid_client','client']]){
+    let calls=0
+    const worker=makeWorker(publicKey,async (url,init)=>{
+      calls++
+      assert.equal(init.redirect,'manual')
+      return Response.json({error:reason,error_description:'private detail'},{status,headers:{Location:'https://example.test/other'}})
+    })
+    const result=await worker.fetch(new Request(origin+'/api/auth/google/callback?code=mock&state='+authorization.get('state'),{headers:{Cookie:c}}),env)
+    assert.equal(result.headers.get('location'),'/#login?error='+expected)
+    assert.equal(calls,1)
+  }
 })

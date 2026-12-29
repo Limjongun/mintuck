@@ -41,21 +41,35 @@ async function complete(req,env,params,keys,send){
   if(params.has('error')) return failure(params.get('error')==='access_denied'?'cancelled':'failed')
   const code = params.get('code')
   if(!code) return failure('failed')
-  const response = await send('https://oauth2.googleapis.com/token',{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
-    body:new URLSearchParams({
-      client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,
-      code,code_verifier:verifier,grant_type:'authorization_code',redirect_uri:env.APP_ORIGIN+callback
+  // Workers on our compatibility date rejects redirect:'error'. Never forward
+  // the code or client secret to another URL, even for a 307/308.
+  let response
+  try{
+    response = await send('https://oauth2.googleapis.com/token',{
+      method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
+      body:new URLSearchParams({
+        client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,
+        code,code_verifier:verifier,grant_type:'authorization_code',redirect_uri:env.APP_ORIGIN+callback
+      })
     })
-  })
-  if(!response.ok) return failure('failed')
-  const {id_token} = await response.json()
-  const {payload:p} = await jwtVerify(id_token,keys,{
-    algorithms:['RS256'], issuer:['https://accounts.google.com','accounts.google.com'],
-    audience:env.GOOGLE_CLIENT_ID, requiredClaims:['exp','iat','nonce','sub','email'],maxTokenAge:'10m',clockTolerance:10
-  })
+  }catch{return failure('exchange')}
+  if(!response.ok){
+    const result = response.status===400 || response.status===401 ? await response.json().catch(()=>null) : null
+    if(result?.error==='invalid_client') return failure('client')
+    if(result?.error==='invalid_grant') return failure('grant')
+    return failure('exchange')
+  }
+  let p
+  try{
+    const {id_token} = await response.json()
+    const verified = await jwtVerify(id_token,keys,{
+      algorithms:['RS256'], issuer:['https://accounts.google.com','accounts.google.com'],
+      audience:env.GOOGLE_CLIENT_ID, requiredClaims:['exp','iat','nonce','sub','email'],maxTokenAge:'10m',clockTolerance:10
+    })
+    p = verified.payload
+  }catch{return failure('identity')}
   if(p.nonce!==nonce || p.email_verified!==true || typeof p.email!=='string' || !p.email ||
-     typeof p.sub!=='string' || !p.sub || (p.azp && p.azp!==env.GOOGLE_CLIENT_ID)) return failure('failed')
+     typeof p.sub!=='string' || !p.sub || (p.azp && p.azp!==env.GOOGLE_CLIENT_ID)) return failure('identity')
 
   const name = (typeof p.name==='string' && p.name.trim() || p.email).slice(0,120)
   const token = random(), db = env.DB, t = now()
@@ -69,7 +83,7 @@ async function complete(req,env,params,keys,send){
   if(previous) statements.push(db.prepare('DELETE FROM sessions WHERE digest=?').bind(await hash(previous)))
   statements.push(db.prepare('INSERT INTO sessions(digest,user_id,expires_at) SELECT ?,id,? FROM users WHERE google_sub=?')
     .bind(await hash(token),t+TTL,p.sub))
-  await db.batch(statements)
+  try{await db.batch(statements)}catch{return failure('storage')}
   return redirect('/#home',clearFlow,cookie(SESSION,token,TTL))
 }
 

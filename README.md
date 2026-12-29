@@ -41,6 +41,15 @@ bash tests/stage.sh clean
 
 Pengujian menjalankan contoh per alat, memeriksa formulir dan keluaran dasar, serta membuka kembali PDF dan ZIP yang dihasilkan pada alat baru. Pemeriksaan ini tidak mencakup seluruh interaksi manual, variasi format, perangkat dan konsistensi keluaran cetak.
 
+### Menguji login di runtime Workers
+
+Tes tambahan ini menjalankan Worker dengan tanggal kompatibilitas dari wrangler.jsonc, D1 lokal sementara, dan respons Google simulasi. Tidak perlu kredensial Google atau akses Cloudflare. Gunakan Node.js 24 setelah menjalankan npm ci.
+
+```sh
+npm install --no-save --package-lock=false miniflare@5.20261217.1 esbuild@0.28.2
+node --test tests/worker-auth.cjs
+```
+
 ## Cloudflare Workers
 
 Situs produksi ada di [MintTuck](https://minttuck.ekoalem55.workers.dev/). Daftarkan alamat berikut sebagai Authorized redirect URI untuk klien Google bertipe aplikasi web.
