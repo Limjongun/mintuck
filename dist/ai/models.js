@@ -4,7 +4,13 @@ const MintModels = (() => {
   const ort = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/'
   const g = 'https://storage.googleapis.com/mediapipe-models/'
   const hf = 'https://huggingface.co/'
+  const fast='https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0/'
+  const tess='https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0/tesseract-core-simd-lstm'
   const assets = {
+    ind:[fast+'ind.traineddata',1122661,'69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88'],
+    eng:[fast+'eng.traineddata',4113088,'7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'],
+    tess:[tess+'.js',124752,'be3504705d7111d1d1f3f7f9dff326c26d334031ede36e31c4d3cf883027e982'],
+    tessWasm:[tess+'.wasm',2871377,'187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d'],
     vad: [hf+'onnx-community/silero-vad/resolve/main/onnx/model.onnx',2243022,'a4a068cd6cf1ea8355b84327595838ca748ec29a25bc91fc82e6c299ccdc5808'],
     whisper: [hf+'Xenova/whisper-tiny/resolve/main/onnx/encoder_model_quantized.onnx',10124910,'fd9d995b9dcb0520f0dbf6cf68651af639fc385f594d9d876e69ca2802dc438e'],
     decoder: [hf+'Xenova/whisper-tiny/resolve/main/onnx/decoder_model_merged_quantized.onnx',30727765,'6c0c125986b007d2e3734bec84c18bda0152071b90b87fadac6d7764499927a0'],
@@ -26,10 +32,12 @@ const MintModels = (() => {
     ortLoader: [ort+'ort-wasm-simd-threaded.mjs',20856,'30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8'],
     ortWasm: [ort+'ort-wasm-simd-threaded.wasm',11210254,'71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4']
   }
-  const names = {u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
+  const names = {ind:'OCR Indonesia',eng:'OCR Inggris',u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
   const cacheName='minttuck-vision-v1'
   const parts=id=>id==='whisper'?['whisper','decoder','asr','config','tokenizer','tokenizer_config','generation_config','preprocessor_config']:[id]
-  const keys=id=>[...parts(id),...(id==='whisper'?['vad']:[]),...(['face','selfie'].includes(id)?['vision','loader','visionWasm']:['ort','ortLoader','ortWasm'])]
+  const runtime=id=>['ind','eng'].includes(id)?['tess','tessWasm']:
+    ['face','selfie'].includes(id)?['vision','loader','visionWasm']:['ort','ortLoader','ortWasm']
+  const keys=id=>[...parts(id),...(id==='whisper'?['vad']:[]),...runtime(id)]
   const path=k=>location.origin+'/ai/cache/'+assets[k][2]
   const size=ks=>ks.reduce((n,k)=>n+assets[k][1],0)
   const mb=n=>(n/1e6).toLocaleString('id-ID',{maximumFractionDigits:2})+' MB'
@@ -46,7 +54,7 @@ const MintModels = (() => {
     for(const k of parts(id))await cache.delete(path(k))
     const rest=await info()
     if(!Object.keys(names).some(k=>rest.has(k)&&keys(k).at(-1)===keys(id).at(-1)))
-      for(const k of keys(id).slice(-3))await cache.delete(path(k))
+      for(const k of runtime(id))await cache.delete(path(k))
   }
   async function valid(buf,k){
     if(buf.byteLength!==assets[k][1])return false

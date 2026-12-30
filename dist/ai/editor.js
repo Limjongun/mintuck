@@ -244,7 +244,7 @@ export function manage(root){
     Object.entries(M.names).map(([id,name])=>'<div class="ai-model"><div><b>'+name+'</b><small>'+M.mb(M.size(M.parts(id)))+' · '+(info.needed(id)?'Unduh '+M.mb(info.needed(id)):'Siap digunakan')+'</small></div>'+
     (info.needed(id)?'<button data-get="'+id+'">Unduh</button>':'')+(info.has(id)?'<button data-clear="'+id+'">Hapus</button>':'')+'</div>').join('')+
     '<div role="status">'+(info.enabled?msg:'Cache tidak tersedia. Model hanya bisa dipakai sementara.')+'</div>'+
-    '<small>Model diambil dari Hugging Face atau Google dan mesin pemroses dari jsDelivr. Browser dapat menghapus cache saat ruang menipis.</small>'+
+    '<small>Berkas AI diunduh dari jsDelivr, Hugging Face, atau Google. Browser dapat menghapus cache saat ruang menipis.</small>'+
     (info.used?'<button class="action alt" data-clear="all">Hapus semua model dan mesin</button>':'')
     for(const b of root.querySelectorAll('button'))b.disabled=!info.enabled
   }

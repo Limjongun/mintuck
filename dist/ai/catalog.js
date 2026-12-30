@@ -46,6 +46,22 @@ const MiniAI=(()=>{
  groups.splice(1,0,'Audio')
  items.splice(4,0,...audio.slice(0,4))
  items.push(...audio.slice(4))
+ const scans=[
+  ['image-text','Gambar ke teks','Salin tulisan dari foto atau potongan gambar.','foto salin tulisan jpg png','ScanText','TXT'],
+  ['pdf-ocr','OCR PDF','Pindai beberapa halaman dan buat PDF yang bisa dicari.','pdf scan ocr cari dokumen','FileStack','PDF'],
+  ['receipt','Baca nota belanja','Ambil nama toko, tanggal, dan total belanja.','struk kasir receipt belanja','ShoppingBag','CSV'],
+  ['table','Ekstrak tabel','Pisahkan baris dan kolom untuk spreadsheet.','tabel excel csv spreadsheet','Grid2X2','CSV'],
+  ['screenshot','Teks dari screenshot','Tempel tangkapan layar dan pilih area teks.','screenshot layar clipboard paste','Monitor','TXT'],
+  ['invoice','Baca invoice','Periksa nomor tagihan, tanggal, dan total.','faktur invoice tagihan bayar','FileSpreadsheet','CSV'],
+  ['document','Pindai dokumen','Rapikan kontras foto dan simpan sebagai PDF dengan teks.','scan scanner dokumen surat','FileText','PDF'],
+  ['contact','Pindai kartu nama','Simpan nama, telepon, dan email ke kontak.','kontak kartu nama telepon vcard','UserRound','VCF']
+ ].map(([mode,name,sub,tags,ic,ext],i)=>({id:'ai-'+mode,mode,name,sub,tags:'ocr pindai tesseract '+tags,ic,ext,cat:'OCR',price:0,ai:true,ocr:true,index:i,model:'ind'}))
+ groups.splice(1,0,'OCR')
+ items.splice(8,0,...scans.slice(0,4))
+ items.push(...scans.slice(4))
+ function scanArt(p){
+   return '<span class="scan-art tint-'+p.index%4+'"><span class="scan-sheet">'+icon(p.ic)+'<i></i><i></i><i></i></span><span class="scan-frame"></span><b>'+p.ext+'</b></span>'
+ }
  function wave(p){
    let bars=''
    for(let i=0;i<42;i++){
@@ -58,7 +74,7 @@ const MiniAI=(()=>{
    const saved=state.saved.includes(p.id)
    const src=p.art==='p'?'/ai/sample.webp':'/'+p.art+'.webp'
    const n=['pas','portrait','sheet','duo','profile','silhouette','sensor','hide'].indexOf(p.mode)
-   const picture=p.audio?wave(p):n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
+   const picture=p.ocr?scanArt(p):p.audio?wave(p):n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
    return '<article class="tile ai-tile"><button data-action="open:'+p.id+'">'+
     '<span class="ai-art a-'+p.mode+'" aria-hidden="true">'+picture+'<i></i></span>'+
     '<strong>'+p.name+'</strong><small>'+p.sub+'</small><span class="ai-foot">'+MintModels.mb(MintModels.size([...MintModels.parts(p.model),...(p.audio&&p.model==='whisper'?['vad']:[])]))+' · Gratis</span><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
@@ -68,7 +84,7 @@ const MiniAI=(()=>{
    show(p?.name||'Model di perangkat','<p>Menyiapkan editor…</p>')
    const target=modal.querySelector('.content')
    try{
-    const module=p?.audio?await import('./audio.js'):await import('./editor.js')
+    const module=p?.ocr?await import('./ocr.js'):p?.audio?await import('./audio.js'):await import('./editor.js')
     if(modal.open&&target.isConnected)cleanup=p?module.edit(p,target):module.manage(target)
    }catch(e){
     if(target.isConnected)target.textContent='Editor belum tersedia. Muat ulang halaman dan coba lagi.'

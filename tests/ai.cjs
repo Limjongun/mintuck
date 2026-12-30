@@ -102,7 +102,8 @@ async function run(){
     await p.setViewportSize({width:390,height:844})
     while(await p.locator('#more').isVisible())await p.click('#more')
     assert.equal(await p.locator('.sound-art').count(),15)
-    const ids=await p.locator('.ai-tile:not(:has(.sound-art))>button:first-child').evaluateAll(bs=>bs.map(b=>b.dataset.action))
+    assert.equal(await p.locator('.scan-art').count(),8)
+    const ids=await p.locator('.ai-tile:not(:has(.sound-art,.scan-art))>button:first-child').evaluateAll(bs=>bs.map(b=>b.dataset.action))
     assert.equal(new Set(ids).size,20)
     assert.equal(network.length,0)
     const close=async()=>{

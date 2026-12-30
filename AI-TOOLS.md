@@ -1,6 +1,32 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Katalog memuat 20 alat gambar dan 15 alat audio yang berbagi tujuh model. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 43 alat dengan 20 alat gambar, 15 alat audio, dan 8 alat OCR. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+
+## OCR
+
+Buka [AI Tools → OCR](https://minttuck.ekoalem55.workers.dev/#ai-tools/ocr). Pilih gambar atau PDF hingga 20 MB. Untuk gambar tersedia JPG, PNG, dan WebP hingga 32 megapiksel. Seret di atas pratinjau gambar untuk memotong area baca. Pratinjau menunjukkan rotasi dan kontras yang akan dipakai. Tombol Baca teks menjalankan OCR. Hasil sementara hilang ketika editor ditutup.
+
+| Alat | Fungsi | Ekspor |
+|---|---|---|
+| Gambar ke teks | Membaca dan menyunting tulisan cetak | TXT |
+| Teks dari screenshot | Menerima tempelan gambar dan membaca blok teks terpisah | TXT |
+| OCR PDF | Membaca rentang hingga 10 halaman PDF tanpa sandi secara berurutan | PDF, TXT |
+| Pindai dokumen | Menambah kontras dokumen dan menempatkan teks OCR pada gambar | PDF, TXT |
+| Baca nota belanja | Mengusulkan nama toko, nomor, tanggal, dan total | CSV, TXT |
+| Baca invoice | Mengusulkan nomor, tanggal, jatuh tempo, dan total | CSV, TXT |
+| Ekstrak tabel | Memisahkan sel berdasarkan posisi kata. Edit pemisah kolom dengan Tab atau tanda garis vertikal | CSV, TXT |
+| Pindai kartu nama | Mengisi nama, telepon, email, dan situs. Organisasi dapat diisi sendiri | VCF, CSV, TXT |
+
+Alat selain OCR PDF dan Pindai dokumen membaca satu halaman pilihan jika pengguna memasukkan PDF. Dua alat PDF membuat berkas baru menggunakan gambar setiap halaman dan teks Latin hasil pindai dalam lapisan transparan. File tersebut tidak mempertahankan tanda tangan digital, formulir, tautan atau struktur PDF asli. Simpan dokumen asli. Koreksi teks bebas masuk ke TXT, perubahan formulir ke CSV atau VCF dan perubahan sel ke CSV. Lapisan pencarian PDF memakai posisi kata dari OCR awal.
+
+Skor keyakinan berasal dari mesin OCR dan tidak menjamin akurasi. Periksa ejaan, nominal, nomor kontak, dan batas kolom. Tulisan tangan, tabel bergaris rumit, gambar buram dan formulir tak standar bisa menghasilkan kesalahan. Sistem tidak melakukan transaksi dari hasil pembacaan.
+
+### Implementasi dan pengujian OCR
+
+- `dist/ai/ocr.js` mengatur input, pemilihan halaman, pengolahan piksel dan pembatalan. Sisi terpanjang dibatasi 2.400 piksel dan area pemrosesan per halaman 3,5 megapiksel. Jika teks kecil sulit dibaca, potong sumber sebelum memuat berkas.
+- `dist/ai/ocr-worker.js` memuat [Tesseract.js Core 6.0.0](https://github.com/naptha/tesseract.js-core) WASM SIMD LSTM sekitar 3 MB dan [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) melalui jsDelivr. SHA-256 dan ukuran ditetapkan dalam `models.js`. Indonesia 1,12 MB, Inggris 4,11 MB. Keduanya berbagi mesin. Total unduhan awal sekitar 4,12 MB untuk Indonesia atau 8,23 MB untuk dua bahasa. Teks dan gambar pengguna tidak dikirim ke CDN.
+- `ocr-results.js` dan `ocr-format.mjs` menangani koreksi, pengelompokan kata, dan ekspor. PDF.js merender dokumen dengan bantuan `ocr-compat.mjs` dan `ocr-pdf-worker.mjs`. PDF-lib membuat PDF hasil.
+- Jalankan `node --test tests/ocr.mjs` untuk uji ekstraksi dan format. Jalankan `node tests/ocr.cjs` untuk tes Chromium dengan Playwright, koneksi CDN, dan `CHROMIUM_PATH` bila diperlukan. Tes membuat gambar sintetis dan PDF dua halaman di browser tanpa membutuhkan data pengguna. Periksa juga input kamera dan memori pada ponsel fisik sebelum memperbesar batas halaman.
 
 ## Audio
 
