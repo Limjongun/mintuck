@@ -5,13 +5,13 @@ import {makeWorker} from '../worker/index.mjs'
 const origin='https://minttuck.ekoalem55.workers.dev'
 const input={tool:'dtf-enhance',brief:'Kain hitam, 30 cm, PNG transparan'}
 const secret='dummy-fixture'
-async function call({role='admin',allowed=true,source=origin,body=input,type='application/json',provider=200,output='Rapikan tepi.',method='POST'}={}){
+async function call({role='admin',session=null,allowed=true,source=origin,body=input,type='application/json',provider=200,output='Rapikan tepi.',method='POST'}={}){
  let received
  const env={APP_ORIGIN:origin,OPENCODE_API_KEY:secret,
   DB:{prepare:()=>({bind:()=>({first:async()=>({id:'test',role})})})},
   ADVANCE_LIMIT:{limit:async()=>({success:allowed})}}
  const req=new Request(origin+'/api/advance/prompt',{method,headers:{Origin:source,'Content-Type':type,
-  Cookie:role?'__Host-mt_session=fixture':''},body:method==='POST'?JSON.stringify(body):undefined})
+  ...(session?{'X-Advance-Session':session}:{}),Cookie:role?'__Host-mt_session=fixture':''},body:method==='POST'?JSON.stringify(body):undefined})
  const worker=makeWorker(undefined,async(url,opts)=>{
   received={url,opts}
   if(!provider)throw Error('offline')
@@ -25,7 +25,7 @@ async function call({role='admin',allowed=true,source=origin,body=input,type='ap
 }
 test('Advance AI requires admin, same origin, POST, valid bounded JSON and available quota',async()=>{
  for(const [opts,code] of [[{role:null},401],[{role:'user'},403],[{source:'https://example.org'},403],
-  [{allowed:false},429],[{method:'GET'},405],[{type:'image/png'},415],[{body:{...input,image:'xyz'}},400],
+  [{session:'no-uuid'},400],[{allowed:false},429],[{method:'GET'},405],[{type:'image/png'},415],[{body:{...input,image:'xyz'}},400],
   [{body:{...input,brief:'x'.repeat(6400)}},413],[{body:{...input,tool:'other'}},400],
   [{body:{...input,brief:'data:image/png;base64,xyz'}},400]]){
   const {status,received}=await call(opts)
@@ -33,13 +33,17 @@ test('Advance AI requires admin, same origin, POST, valid bounded JSON and avail
   assert.equal(received,undefined)
  }
 })
-test('Advance AI uses only the fixed free model and sends text without account data',async()=>{
- const {status,data,received:{url,opts}}=await call()
+test('Advance AI uses only the fixed OpenCode Go model and sends text without account data',async()=>{
+ const session=crypto.randomUUID()
+ const {status,data,received:{url,opts}}=await call({session})
+ assert.equal(opts.headers['x-opencode-session'],session)
+ assert.equal(opts.headers['User-Agent'],'MintTuck-Advance-AI/1.0')
+ assert.equal(opts.headers.Cookie,undefined)
  assert.equal(status,200)
- assert.equal(url,'https://opencode.ai/inference/openai/v1/chat/completions')
+ assert.equal(url,'https://opencode.ai/inference/go/openai/v1/chat/completions')
  assert.equal(opts.headers.Authorization,'Bearer '+secret)
  assert.equal(opts.redirect,'error')
- assert.equal(JSON.parse(opts.body).model,'deepseek-v4.1-flash-free')
+ assert.equal(JSON.parse(opts.body).model,'deepseek-v4.1-flash')
  assert.ok(!opts.body.includes(secret)&&!opts.body.includes('fixture'))
  assert.equal(data.prompt,'Rapikan tepi.')
 })

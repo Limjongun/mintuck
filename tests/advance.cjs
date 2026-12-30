@@ -119,8 +119,10 @@ async function run(){
     assert.equal(await p.locator('#advGenerate').count(),0)
     await close()
     await p.route('**/api/auth/session',route=>route.fulfill({json:{user:{id:'fixture',role:'admin',name:'Test'}}}))
+    const sessions=[]
     let calls=0,params
     await p.route('**/api/advance/prompt',route=>{
+      sessions.push(route.request().headers()['x-advance-session'])
       params=route.request().postDataJSON()
       calls++
       return calls===1?route.fulfill({status:429,json:{error:'quota'}}):route.fulfill({json:{prompt:'Rapikan tepi putih.'}})
@@ -129,11 +131,13 @@ async function run(){
     await p.waitForSelector('#entry[aria-label="Akun Google"]')
     await open('dtf-enhance')
     await p.waitForSelector('#advGenerate')
+    assert.match(await p.innerText('#advDisclosure'),/OpenCode Go/)
+    assert.match(await p.innerText('.advGenerate strong'),/V4.1 Flash 1214/)
     await p.setInputFiles('#advFile',{name:'private.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})
     await p.waitForFunction(()=>document.querySelector('#advDimensions').textContent.startsWith('90 × 70'))
     assert.equal(calls,0)
     await p.click('#advGenerate')
-    await p.waitForFunction(()=>document.querySelector('#advStatus').textContent.includes('Batas penggunaan'))
+    await p.waitForFunction(()=>document.querySelector('#advStatus').textContent.includes('Batas penggunaan OpenCode Go'))
     assert.equal(calls,1)
     assert.deepEqual(Object.keys(params).sort(),['brief','tool'])
     assert.ok(!JSON.stringify(params).includes('private.png'))
@@ -146,6 +150,8 @@ async function run(){
     await p.fill('#advNotes','Jaga detail')
     assert.equal(await p.isVisible('#advPrompt'),false)
     assert.equal(calls,2)
+    assert.match(sessions[0],/^[a-f0-9-]{36}$/)
+    assert.equal(sessions[0],sessions[1])
     await close()
     assert.deepEqual(errors,[])
     assert.deepEqual(unexpected,[])

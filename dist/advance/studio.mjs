@@ -25,8 +25,8 @@ export function mount(root,p,admin=false){
    <button class="action green" type="submit">${icon('Copy')} Salin instruksi</button>
    <div id="advFeedback" role="status"></div>
    ${admin?`<section class="advGenerate">
-    <strong>${icon('WandSparkles')} DeepSeek V4.1 Flash Free</strong>
-    <small id="advDisclosure">Uji admin · Hanya pengaturan, dimensi, dan catatan yang dikirim ke OpenCode saat kamu menekan tombol ini. Gambar tetap di perangkat.</small>
+    <strong>${icon('WandSparkles')} DeepSeek V4.1 Flash 1214</strong>
+    <small id="advDisclosure">OpenCode Go · Uji admin. Hanya pengaturan, dimensi, dan catatan yang dikirim ke OpenCode Go saat kamu menekan tombol ini. Gambar tetap di perangkat.</small>
     <button type="button" id="advGenerate" aria-describedby="advDisclosure">Susun instruksi AI</button>
     <div id="advStatus" role="status"></div>
     <div id="advResult" hidden>
@@ -131,6 +131,7 @@ export function mount(root,p,admin=false){
  update()
  form.onsubmit=e=>{e.preventDefault();copy(brief(),msg)}
  if(generate){
+  const conversation=crypto.randomUUID()
   $('#advCopyAI').onclick=()=>copy($('#advPrompt').value,status)
   generate.onclick=async ()=>{
    if(pending||!form.reportValidity())return
@@ -141,15 +142,15 @@ export function mount(root,p,admin=false){
    status.textContent='Sedang menyusun instruksi…'
    const timer=setTimeout(()=>request.abort(),30000)
    try{
-    const res=await fetch('/api/advance/prompt',{method:'POST',headers:{'Content-Type':'application/json'},
+    const res=await fetch('/api/advance/prompt',{method:'POST',headers:{'Content-Type':'application/json','X-Advance-Session':conversation},
      body:JSON.stringify({tool:p.path,brief:brief()}),signal:request.signal})
     const data=await res.json()
     if(closed||request!==pending)return
     if(!res.ok){
-     status.textContent=data.error==='quota'?'Batas penggunaan gratis OpenCode tercapai. Coba lagi nanti atau salin instruksi manual.':
+     status.textContent=data.error==='quota'?'Batas penggunaan OpenCode Go tercapai. Coba lagi nanti atau salin instruksi manual.':
       res.status===429?'Terlalu banyak permintaan. Coba lagi satu menit lagi.':
       [401,403].includes(res.status)?'Masuk kembali dengan akun admin untuk melanjutkan.':
-      data.error==='configuration'?'Periksa konfigurasi OpenCode di Worker.':
+      data.error==='configuration'?'Periksa kunci API, langganan Go, dan akses model di OpenCode.':
       'Instruksi AI belum tersedia. Coba lagi nanti atau salin instruksi manual.'
      return
     }
