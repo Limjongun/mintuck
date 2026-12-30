@@ -4,25 +4,35 @@ Navigasi utama membagi etalase menjadi empat segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 49 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
-- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat delapan pratinjau alat gambar berbasis API. Pengiriman gambar dan pemakaian kredit belum diaktifkan.
+- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat delapan alat gambar dengan perbandingan hasil, ekspor, dan analisis DeepSeek opsional untuk admin.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
 
 ## Advance AI
 
-Katalog ada di `dist/advance/catalog.js`. Dialog `dist/advance/studio.mjs` dimuat saat alat dibuka. Pilih contoh atau gambar sendiri (JPG, PNG, WebP hingga 20 MB dan 50 MP), atur target, lalu salin instruksi. Pratinjau menampilkan gambar sumber. Dimensi keluaran adalah perkiraan, belum ada pemrosesan gambar, unggahan file atau transaksi.
+Jalankan dari [studio](https://minttuck.ekoalem55.workers.dev/#advance-ai) dengan contoh atau JPG, PNG, WebP hingga 20 MB dan 50 MP. Pilih pengaturan, tekan tombol proses, geser pembanding dan unduh hasil. Pratinjau pembanding dibatasi 1.536 px, unduhan mengikuti ukuran target. Hasil raster dibatasi 16 MP dan 8.192 px per sisi. Ganti gambar atau pengaturan untuk membatalkan pekerjaan aktif dan menghapus hasil dari dialog.
 
-- [Image Upscale](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-upscale) menawarkan skala 2×, 4×, dan 8×.
-- [Image Restoration](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-restoration) menyediakan pilihan jenis kerusakan dan intensitas.
-- [DTF Enhance](https://minttuck.ekoalem55.workers.dev/#advance-ai/desain-cetak/dtf-enhance) menghitung lebar piksel dari sentimeter × DPI ÷ 2,54 dan mempertahankan rasio gambar.
-- Alat lain meliputi Product Studio, Logo Rebuild, Image Extend, Background Replace, dan Portrait Retouch.
+| Alat | Pemrosesan dan batas |
+|---|---|
+| [Image Upscale](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-upscale) | Real-ESRGAN General x4v3 untuk foto atau Anime 6B untuk ilustrasi dan logo. Sisi masukan hingga 1.248 px. Model menghasilkan 4×, kemudian gambar disesuaikan untuk pilihan 2× atau 8×. |
+| Image Restoration | Real-ESRGAN dan koreksi warna atau goresan tipis. Detail diproses pada sisi hingga 1.040 px lalu dipadukan dengan sumber. Kerusakan berat mungkin tetap ada. |
+| [DTF Enhance](https://minttuck.ekoalem55.workers.dev/#advance-ai/desain-cetak/dtf-enhance) | Detail hingga 832 px, perbaikan tepi dan penghapusan latar terhubung atau U²-NetP. PNG dengan metadata pHYs, lebar piksel = cm × DPI ÷ 2,54. Periksa tepi, transparansi, dan tinta putih sebelum produksi. |
+| Product Studio | U²-NetP untuk objek buram atau gunakan alfa yang ada. Latar studio dan bayangan. |
+| Logo Rebuild | VTracer pada sisi hingga 1.440 px. Jalur SVG dan PDF vektor atau PNG. Periksa tulisan kecil. |
+| Image Extend | Mengisi tepi lewat pantulan dan pemburaman. Bagian tengah dipertahankan. Tidak membuat objek baru. |
+| Background Replace | Pemisahan objek seperti Product Studio, lalu penerapan latar bertema. |
+| Portrait Retouch | Deteksi wajah BlazeFace dan penghalusan selektif. Foto dengan wajah sulit dikenali bisa gagal diproses. |
 
-Admin dapat menekan **Susun instruksi AI** untuk mengirim teks pengaturan, dimensi, dan catatan ke OpenCode Go melalui `POST /api/advance/prompt`. Worker memeriksa sesi admin, asal permintaan, ukuran dan parameter. Batas uji 5 permintaan per menit per admin di setiap lokasi Cloudflare. Model DeepSeek V4.1 Flash 1214 (`deepseek-v4.1-flash`) menggunakan `https://opencode.ai/inference/go/openai/v1/chat/completions` dengan penalaran tambahan dimatikan. Worker hanya memakai jalur Go. Setiap pembukaan dialog admin membuat UUID sesi acak untuk perutean OpenCode tanpa meneruskan cookie masuk. Fitur ini khusus uji admin. Periksa ketentuan penggunaan Go sebelum memperluas akses. Penggunaan saldo tambahan mengikuti pengaturan **Use balance** di OpenCode. HTTP 429 dari penyedia tidak memicu percobaan otomatis. Salin manual tetap tersedia. Pemrosesan gambar memerlukan layanan terpisah.
+### Mode lokal dan analisis opsional
 
-Simpan atau rotasi `OPENCODE_API_KEY` lewat `wrangler secret put OPENCODE_API_KEY`. Jangan memasukkan kunci di kode, log, atau konfigurasi publik. Jalankan `node --test tests/advance.mjs` untuk menguji Worker tanpa menyentuh API eksternal.
+- `dist/advance/studio.mjs` mengelola pilihan, pembatalan, dan unduhan. `dist/advance/engine.mjs` menjalankan pemrosesan lokal memakai Canvas serta worker di `dist/art` dan `dist/ai`. Model diunduh sesuai kebutuhan dan diperiksa integritasnya. Pengguna biasa dapat memproses dan mengunduh tanpa permintaan ke OpenCode.
+- Khusus uji admin, centang **Analisis dengan DeepSeek** sebelum menekan tombol proses. Browser menggambar ulang pratinjau menjadi JPEG dengan sisi maksimal 384 px. `POST /api/advance/analyze` meneruskan pratinjau, pengaturan dan catatan untuk mendapat parameter terbatas berupa jenis gambar, masalah, koreksi warna, ketajaman tepi, jumlah warna dan arah cahaya. Jika layanan gagal, nonaktifkan centang dan proses ulang secara lokal. Tidak ada percobaan ulang otomatis.
+- **Opsi instruksi teks** tetap menyediakan salinan manual dan `POST /api/advance/prompt` untuk teks saja. Catatan memandu analisis opsional dan instruksi teks. Render mengikuti parameter yang didukung. Kedua endpoint memeriksa sesi admin dan origin, berbagi batas 5 permintaan per menit per admin per lokasi Cloudflare, dan memakai UUID terpisah dari sesi login. Worker tidak menyimpan gambar di D1.
+- `worker/advance.mjs` hanya mengakses `deepseek-v4.1-flash` melalui `https://opencode.ai/inference/go/openai/v1/chat/completions` dengan secret `OPENCODE_API_KEY`. Penggunaan saldo tambahan mengikuti pengaturan **Use balance** di OpenCode. Periksa ketentuan penyedia sebelum membuka API bagi publik. MintTuck tidak memotong kredit untuk alur ini.
 
-Setelah `npm run build`, jalankan `node tests/advance.cjs` dengan Playwright dan Chromium tersedia. Pengujian menggunakan server lokal dengan API tiruan. Variabel `CHROMIUM_PATH` dapat menunjuk ke Chromium yang terpasang.
+Jalankan `npm run build`, `node --test tests/advance.mjs`, `node tests/advance.cjs`, lalu `node tests/advance-images.cjs`. Dua tes terakhir menggunakan Playwright dan Chromium (`CHROMIUM_PATH` bila perlu). Tes unduhan memakai mesin gambar asli dengan tiruan API analisis. Gunakan `ART_MODELS` untuk direktori aset lokal sesuai nama di manifest, atau biarkan tes mengambil model dari CDN.
+
 
 ## Dashboard dan pengiriman Google Drive
 

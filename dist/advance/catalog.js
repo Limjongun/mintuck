@@ -1,4 +1,4 @@
-// Preview catalog. No API credentials, network inference or billing in this release.
+// Image studio. The Worker authorizes optional analysis.
 const Advance=(()=>{
  const groups=['Semua','Foto','Desain & Cetak','Produk','Kreatif']
  const items=[
@@ -6,8 +6,8 @@ const Advance=(()=>{
   ['image-restoration','Image Restoration',1,'Pulihkan foto lama yang pudar, buram, atau tergores.','restorasi foto rusak perbaikan vintage noise','History','Restorasi','Jenis perbaikan',['Otomatis','Goresan','Warna pudar','Noise & blur'],'Pemulihan','Jaga ekspresi wajah dan karakter foto lama.'],
   ['dtf-enhance','DTF Enhance',2,'Rapikan tepi, warna, dan transparansi untuk sablon DTF.','sablon kaos cetak baju apparel jersey dtf enhance 300 dpi','Shirt','DTF','Warna kain',['Gelap','Terang','Berwarna'],'Ketegasan tepi','Pertahankan tinta putih dan hilangkan sisa latar di tepi.'],
   ['product-studio','Product Studio',3,'Tata pencahayaan dan latar untuk foto katalog.','produk toko jualan katalog studio sepatu','Box','Studio','Latar studio',['Pastel','Putih bersih','Gelap','Tekstur alami'],'Bayangan','Pertahankan logo, warna, dan proporsi produk.'],
-  ['logo-rebuild','Logo Rebuild',2,'Bangun ulang kontur logo dan pisahkan warna solid.','redraw logo vektor sablon svg gambar ulang','Layers','Logo','Jumlah warna',['Otomatis','2 warna','4 warna','6 warna','8 warna'],'Perapian garis','Pertahankan ejaan dan bentuk huruf pada desain.'],
-  ['image-extend','Image Extend',4,'Perluas sisi gambar untuk menyesuaikan komposisi.','outpaint expand rasio banner landscape perluas','Images','Kanvas','Rasio target',['16:9','1:1','4:5','9:16'],'Kreativitas','Lanjutkan suasana, arah cahaya, dan garis horizon.'],
+  ['logo-rebuild','Logo Rebuild',2,'Lacak kontur logo dan pisahkan warna solid.','redraw logo vektor sablon svg gambar ulang','Layers','Logo','Jumlah warna',['Otomatis','2 warna','4 warna','6 warna','8 warna'],'Perapian garis','Pertahankan ejaan dan bentuk huruf pada desain.'],
+  ['image-extend','Image Extend',4,'Perluas sisi gambar untuk menyesuaikan komposisi.','outpaint expand rasio banner landscape perluas','Images','Kanvas','Rasio target',['16:9','1:1','4:5','9:16'],'Kelembutan tepi','Pertahankan bagian tengah dan lembutkan tepi pantulan.'],
   ['background-replace','Background Replace',3,'Ganti latar produk sesuai tema kampanye.','latar belakang produk promosi ganti background','Palette','Latar','Tema latar',['Hangat','Minimalis','Tropis','Urban'],'Pencampuran','Sesuaikan pantulan dan bayangan dengan latar baru.'],
   ['portrait-retouch','Portrait Retouch',1,'Rapikan potret dengan tekstur kulit yang alami.','potret wajah retouch natural kulit','UserRound','Potret','Gaya potret',['Natural','Editorial','Studio','Sinematik'],'Retouch','Jaga ciri wajah, detail kulit, dan warna aslinya.']
  ].map(([path,name,index,sub,tags,ic,badge,label,choices,level,hint],i)=>({
@@ -27,7 +27,7 @@ const Advance=(()=>{
   let dispose
   cleanup=()=>{dispose?.();modal.classList.remove('advDialog')}
   modal.classList.add('advDialog')
-  import('./studio.mjs?v=4').then(({mount})=>{
+  import('./studio.mjs?v=5').then(({mount})=>{
    if(host.isConnected&&modal.open)dispose=mount(host,p,googleUser?.role==='admin')
   }).catch(()=>{host.textContent='Pratinjau belum termuat. Periksa koneksi dan buka kembali.'})
  }
