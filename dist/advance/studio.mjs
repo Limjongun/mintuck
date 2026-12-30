@@ -1,0 +1,110 @@
+const select=(id,label,items)=>`<label>${label}<select id="${id}">${items.map(s=>`<option>${s}</option>`).join('')}</select></label>`
+
+export function mount(root,p){
+ const upscale=p.path==='image-upscale',dtf=p.path==='dtf-enhance',extend=p.path==='image-extend'
+ const $=q=>root.querySelector(q)
+ const formats=dtf?['PNG transparan']:p.path==='logo-rebuild'?['SVG','PNG transparan','PDF vektor']:['PNG','JPG','WebP']
+ const extra=upscale?`<fieldset><legend>Skala pembesaran</legend><div class="advScale">${[2,4,8].map(i=>`<label><input type="radio" name="factor" value="${i}" ${i===2?'checked':''}><span>${i}×</span></label>`).join('')}</div></fieldset>`:
+ dtf?`<div class="advPair"><label>Lebar (cm)<input id="advWidth" type="number" value="30" step="0.1" min="1" max="150" required></label>${select('advDpi','Resolusi',['300 DPI','150 DPI','600 DPI'])}</div>`:''
+ root.innerHTML=`<div class="advWorkspace">
+  <section class="advSource">
+   <div class="advLine"><b id="advSource">Gambar contoh</b><button id="advClear" hidden>${icon('RotateCcw')} Pakai contoh</button></div>
+   <div class="advFrame"><img id="advPhoto" src="${p.src}" alt="Contoh untuk ${p.name}"><span id="advDimensions"></span></div>
+   <label class="advPick">${icon('Upload')}<span><b>Pilih gambar</b><small>JPG, PNG, WebP · hingga 20 MB</small></span><input type="file" accept="image/png,image/jpeg,image/webp" id="advFile"></label>
+   <div role="alert" id="advError"></div>
+   <small class="advPrivacy">${icon('Lock')} Gambar tetap di perangkat selama pratinjau.</small>
+  </section>
+  <form class="advOptions">
+   <div class="advLine"><b>Pengaturan</b><button type="reset">${icon('RotateCcw')} Reset</button></div>
+   ${extra}
+   ${select('advChoice',p.label,p.choices)}
+   <label>${p.level} <output id="advAmount" for="advRange"></output><input id="advRange" type="range" min="0" max="100" value="60"></label>
+   ${select('advFormat','Format target',formats)}
+   <label>Instruksi tambahan <small>Opsional</small><textarea id="advNotes" maxlength="500" rows="2" placeholder="${p.hint}"></textarea></label>
+   <div class="advTarget"><small>Target keluaran</small><b id="advSize"></b></div>
+   <button class="action green" type="submit">${icon('Copy')} Salin instruksi</button>
+   <div id="advFeedback" role="status"></div>
+   <div class="advPending">${icon('Clock3')}<span>Mode pratinjau · API belum aktif. Belum ada hasil AI atau biaya kredit.</span></div>
+  </form>
+ </div>`
+ const form=$('form'),image=$('#advPhoto'),file=$('#advFile'),error=$('#advError'),msg=$('#advFeedback')
+ let current='',job=0,closed=false
+ function update(){
+  const w=image.naturalWidth,h=image.naturalHeight
+  msg.replaceChildren()
+  $('#advAmount').textContent=$('#advRange').value+'%'
+  $('#advDimensions').textContent=w?w+' × '+h+' px':''
+  let x=w,y=h
+  if(upscale){
+   const scale=Number(form.elements.factor.value)
+   x*=scale;y*=scale
+  }
+  if(dtf){
+   const width=$('#advWidth')
+   x=width.validity.valid?Math.round(Number(width.value)*parseInt($('#advDpi').value,10)/2.54):0
+   y=Math.round(x*h/w)
+  }
+  if(extend){
+   const [a,b]=$('#advChoice').value.split(':').map(Number)
+   x=Math.round(Math.max(w,h*a/b));y=Math.round(Math.max(h,w*b/a))
+  }
+  const format=$('#advFormat').value
+  $('#advSize').textContent=/SVG|PDF/.test(format)?format:x&&y?x+' × '+y+' px · '+format:'—'
+  $('button[type=submit]').disabled=!w||!x||!y
+ }
+ const refresh=()=>{error.textContent='';update()}
+ image.onload=refresh
+ image.onerror=()=>{update();error.textContent='Gambar gagal dibuka. Pilih gambar lain.'}
+ function use(url){
+  if(current)URL.revokeObjectURL(current)
+  current=url
+  image.alt=url?'Gambar pilihanmu':'Contoh untuk '+p.name
+  image.src=url||p.src
+  $('#advSource').textContent=url?'Gambar pilihanmu':'Gambar contoh'
+  $('#advClear').hidden=!url
+  $('.advPick b').textContent=url?'Ganti gambar':'Pilih gambar'
+  refresh()
+ }
+ async function pick(f){
+  if(!f)return
+  const id=++job
+  if(!/^image\/(jpeg|png|webp)$/.test(f.type)||!f.size||f.size>20e6){
+   error.textContent='Pilih JPG, PNG, atau WebP hingga 20 MB.';return
+  }
+  const url=URL.createObjectURL(f)
+  try{
+   const candidate=new Image()
+   candidate.src=url
+   await candidate.decode()
+   if(id!==job||closed)return
+   if(candidate.naturalWidth*candidate.naturalHeight>50000000)throw Error()
+   use(url)
+  }catch{
+   if(id===job&&!closed)error.textContent='Gambar tidak terbaca atau melebihi 50 megapiksel.'
+  }finally{if(current!==url)URL.revokeObjectURL(url)}
+ }
+ file.onchange=()=>{pick(file.files[0]);file.value=''}
+ root.ondragover=e=>{e.preventDefault();root.classList.add('dragging')}
+ root.ondragleave=e=>{if(!root.contains(e.relatedTarget))root.classList.remove('dragging')}
+ root.ondrop=e=>{e.preventDefault();root.classList.remove('dragging');pick(e.dataTransfer.files[0])}
+ $('#advClear').onclick=()=>{job++;use('')}
+ form.oninput=update
+ form.onreset=()=>setTimeout(()=>{if(!closed)update()},0)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const lines=[p.name,p.sub,'Ukuran awal '+$('#advDimensions').textContent]
+  if(upscale)lines.push('Perbesar '+form.elements.factor.value+'×')
+  if(dtf)lines.push('Lebar '+$('#advWidth').value+' cm pada '+$('#advDpi').value)
+  lines.push(p.label+' · '+$('#advChoice').value,p.level+' · '+$('#advAmount').textContent,'Target '+$('#advSize').textContent,$('#advNotes').value.trim()||p.hint)
+  const text=lines.join('\n')
+  try{await navigator.clipboard.writeText(text);msg.textContent='Instruksi tersalin.'}
+  catch{
+   const t=document.createElement('textarea')
+   t.readOnly=true;t.value=text;t.rows=6;t.setAttribute('aria-label','Instruksi siap disalin')
+   msg.replaceChildren('Pilih teks berikut untuk menyalin.',t)
+   t.select()
+  }
+ }
+ update()
+ return ()=>{closed=true;job++;if(current)URL.revokeObjectURL(current)}
+}

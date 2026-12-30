@@ -1,12 +1,26 @@
 # MintTuck
 
-Navigasi utama membagi etalase menjadi tiga segmen.
+Navigasi utama membagi etalase menjadi empat segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 49 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
+- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat delapan pratinjau alat gambar berbasis API. Pengiriman gambar dan pemakaian kredit belum diaktifkan.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
+
+## Advance AI
+
+Katalog ada di `dist/advance/catalog.js`. Dialog `dist/advance/studio.mjs` dimuat saat alat dibuka. Pilih contoh atau gambar sendiri (JPG, PNG, WebP hingga 20 MB dan 50 MP), atur target, lalu salin instruksi. Pratinjau menampilkan gambar sumber. Dimensi keluaran adalah perkiraan, belum ada inferensi, unggahan atau transaksi.
+
+- [Image Upscale](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-upscale) menawarkan skala 2×, 4×, dan 8×.
+- [Image Restoration](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-restoration) menyediakan pilihan jenis kerusakan dan intensitas.
+- [DTF Enhance](https://minttuck.ekoalem55.workers.dev/#advance-ai/desain-cetak/dtf-enhance) menghitung lebar piksel dari sentimeter × DPI ÷ 2,54 dan mempertahankan rasio gambar.
+- Alat lain meliputi Product Studio, Logo Rebuild, Image Extend, Background Replace, dan Portrait Retouch.
+
+Rencana integrasi berikutnya menggunakan OpenCode dan DeepSeek V4 Flash untuk instruksi teks. Pilih layanan pengolah gambar terpisah dan simpan kredensial di Worker. Sebelum mengirim file, tampilkan penyedia, persetujuan unggah, serta biaya yang berlaku.
+
+Setelah `npm run build`, jalankan `node tests/advance.cjs` dengan Playwright dan Chromium tersedia. Pengujian menggunakan server lokal dengan API tiruan. Variabel `CHROMIUM_PATH` dapat menunjuk ke Chromium yang terpasang.
 
 ## Dashboard dan pengiriman Google Drive
 
