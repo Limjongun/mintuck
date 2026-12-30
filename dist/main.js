@@ -18,7 +18,7 @@ const catalog=combine([
 ['budget','Bagi tagihan','Data','Calculator',0,null,'Hitung patungan','Bagi total tagihan secara merata, termasuk biaya layanan.','split bill uang tagihan makan']
 ].map(([id,name,cat,ic,price,img,sub,desc,tags])=>({id,name,cat,ic,price,img,sub,desc,tags})))
 const pack={id:'pack',name:'Paket Hemat',price:5000,img:null,ic:'Package',sub:'10 ekspor · 30 hari',desc:'Dapatkan 10 kali ekspor untuk Cek motif dan Bandingkan harga selama 30 hari. Tanpa perpanjangan otomatis. Ekspor jersey dibeli terpisah.'}
-const get=id=>id==='pack'?pack:listings.get(id)||catalog.find(p=>p.id===id)||digitalProducts.find(p=>p.id===id)||lookupSlot(id)
+const get=id=>id==='pack'?pack:listings.get(id)||catalog.find(p=>p.id===id)||MiniAI.items.find(p=>p.id===id)||digitalProducts.find(p=>p.id===id)||lookupSlot(id)
 const money=n=>n?'Rp'+n.toLocaleString('id-ID'):'Gratis'
 let googleUser=null
 function localKey(key){return googleUser?key+'-'+googleUser.id:key}
@@ -48,10 +48,10 @@ modal.addEventListener('close',()=>{pending=null;cleanup();cleanup=()=>{};modal.
 modal.onclick=e=>{if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
 const toolCategories=['Semua','Gratis',...shelves,'Game']
 const productCategories=['Semua',printCategory,...digitalGroups.map(([name])=>name)]
-let digital=false, browsing=false
-const segmentSlug=()=>digital?'produk-digital':'tools'
-const sections=()=>digital?productCategories:toolCategories
-const inventory=()=>digital?digitalProducts:catalog
+let digital=false, browsing=false, aiMode=false
+const segmentSlug=()=>aiMode?'ai-tools':digital?'produk-digital':'tools'
+const sections=()=>aiMode?MiniAI.groups:digital?productCategories:toolCategories
+const inventory=()=>aiMode?MiniAI.items:digital?digitalProducts:catalog
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-')
 function catalogLink(c){
  return '#'+segmentSlug()+(c==='Semua'?'':'/'+slug(c))
@@ -65,9 +65,10 @@ secondNav.setAttribute('aria-label','Pilih katalog')
 $('#catalogSegments').append(secondNav)
 function routeCatalog(){
  const [route,sub,kind]=location.hash.slice(1).split('/')
- if(!['','home','catalog','tools','produk-digital'].includes(route)&&$('#grid').children.length)return
+ if(!['','home','catalog','tools','produk-digital','ai-tools'].includes(route)&&$('#grid').children.length)return
  if(modal.open)modal.close()
- browsing=route==='tools'||route==='produk-digital'
+ aiMode=route==='ai-tools'
+ browsing=aiMode||route==='tools'||route==='produk-digital'
  digital=route==='produk-digital'
  category=sections().find(c=>slug(c)===sub)||'Semua'
  shelf=digital&&kind?digitalProducts.find(p=>shelfPath(p)===location.hash)||null:null
@@ -76,17 +77,19 @@ function routeCatalog(){
  shown=history.state?.shown||12
  $('#shop').classList.toggle('browse',browsing)
  $('#shop').classList.toggle('digital',digital)
+ $('#shop').classList.toggle('ai-mode',aiMode)
+ $('#aiBar').hidden=!aiMode
  $('aside a[title="Katalog"]').href='#'+segmentSlug()
  document.querySelectorAll('[data-segment]').forEach(a=>{
   if(a.dataset.segment===segmentSlug())a.setAttribute('aria-current','page')
   else a.removeAttribute('aria-current')
  })
- $('.search span').textContent=digital?'Cari produk...':'Cari tools...'
- $('.search').setAttribute('aria-label',digital?'Cari produk digital':'Cari tools')
- $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
- $('#catalogIntro').textContent=!browsing?'':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('.search span').textContent=aiMode?'Cari AI Tools...':digital?'Cari produk...':'Cari tools...'
+ $('.search').setAttribute('aria-label',aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools')
+ $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':aiMode?'AI <span>Tools</span>':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
+ $('#catalogIntro').textContent=!browsing?'':aiMode?'20 alat gratis untuk foto, desain, dan produk.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
  shelfHeader(shelf)
- $('#bundle').hidden=digital
+ $('#bundle').hidden=digital||aiMode
  render()
  updateRail()
 }
@@ -99,12 +102,12 @@ function changeCategory(c,kind=''){
  if(modal.open)modal.close()
  if(location.hash!==href)history.pushState(null,'',href)
  routeCatalog()
- document.title=(digital?'Produk Digital':'Tools')+' — MintTuck'
+ document.title=(aiMode?'AI Tools':digital?'Produk Digital':'Tools')+' — MintTuck'
  window.scrollTo({top:0,behavior:'instant'})
  $('#filters .on')?.focus({preventScroll:true})
 }
 function categoryList(){
- show(digital?'Kategori produk digital':'Kategori tools','<div class="list">'+sections().map(c=>'<div class="item"><button data-action="select:'+c+'"><strong>'+c+'</strong></button>'+icon(category===c?'Check':'ChevronRight')+'</div>').join('')+'</div>')
+ show(aiMode?'Kategori AI Tools':digital?'Kategori produk digital':'Kategori tools','<div class="list">'+sections().map(c=>'<div class="item"><button data-action="select:'+c+'"><strong>'+c+'</strong></button>'+icon(category===c?'Check':'ChevronRight')+'</div>').join('')+'</div>')
 }
 function productTile(p){
  const saved=state.saved.includes(p.id)
@@ -123,9 +126,9 @@ function render(){
  $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
  $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+(c===printCategory?icon('Shirt'):'')+c+'</button>').join('')
  const matches=inventory().filter(p=>category==='Semua'||(category===p.cat&&(!printSelect.value||slug(p.section)===printSelect.value))||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
- $('#grid').innerHTML=matches.slice(0,shown).map(p=>digital?productTile(p):tile(p,false)).join('')||'<p>Belum ada produk di kategori ini.</p>'
+ $('#grid').innerHTML=matches.slice(0,shown).map(p=>aiMode?MiniAI.tile(p):digital?productTile(p):tile(p,false)).join('')||'<p>Belum ada produk di kategori ini.</p>'
  $('#more').hidden=matches.length<=shown
- const total=category==='Semua'&&!digital?'120 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
+ const total=category==='Semua'&&!digital&&!aiMode?'120 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
  $('#tally').textContent=(category===printCategory?'':category+' · ')+total
  if(!$('#more').hidden)$('#more').textContent='Tampilkan '+Math.min(12,matches.length-shown)+' lagi'
 }
@@ -133,17 +136,18 @@ $('#quick').innerHTML=['photo','pdf','csv','timer'].map(get).map(p=>'<button dat
 routeCatalog()
 window.addEventListener('hashchange',()=>{
  routeCatalog()
- if(browsing&&/^#(tools|produk-digital)(\/|$)/.test(location.hash))window.scrollTo({top:history.state?.position||0,behavior:'instant'})
+ if(browsing&&/^#(tools|produk-digital|ai-tools)(\/|$)/.test(location.hash))window.scrollTo({top:history.state?.position||0,behavior:'instant'})
 })
 document.addEventListener('click',e=>{
  const link=e.target.closest('a[href]')
- if(link&&link.hash===location.hash&&['#tools','#produk-digital'].includes(link.hash))window.scrollTo({top:0,behavior:'smooth'})
+ if(link&&link.hash===location.hash&&['#tools','#produk-digital','#ai-tools'].includes(link.hash))window.scrollTo({top:0,behavior:'smooth'})
 })
 function list(products,remove='',empty='Belum ada produk di sini.'){
  return products.length?'<div class="list">'+products.map(p=>'<div class="item"><button data-action="open:'+p.id+'"><span class="square">'+icon(p.ic)+'</span><span><b>'+p.name+'</b><small>'+p.sub+'</small></span></button><strong>'+(p.digital?icon('ChevronRight'):money(p.price))+'</strong>'+(remove?round('Trash2',remove+':'+p.id,'Hapus '+p.name):'')+'</div>').join('')+'</div>':'<div class="empty">'+empty+'</div>'
 }
 function detail(p){
  if(!p)return notify('Produk tidak tersedia.')
+ if(p.ai)return act('run:'+p.id)
  if(p.live)return shopDetail(p)
  if(p.slot)return slotDetail(p)
  if(p.digital)return openShelf(p)
@@ -153,14 +157,14 @@ function detail(p){
  (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
 }
 function search(){
- show(digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ show(aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(aiMode?'Cari pasfoto, stiker, upscale...':digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
  const q=$('#query'),hits=$('#hits')
  q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/\bdesign\b/g,'desain').replace(/\bkaus\b/g,'kaos').replace(/&/g,' dan ')
  const code=q.value.trim().toUpperCase()
  const item=digital&&lookupSlot(code)
  if(item){hits.innerHTML=list([item]);return}
  const tokens=normalize(q.value.trim()).split(/\s+/)
- const found=(digital?[...listings.values(),...digitalProducts]:[...catalog,pack]).filter(p=>{
+ const found=(aiMode?MiniAI.items:digital?[...listings.values(),...digitalProducts]:[...catalog,pack]).filter(p=>{
   const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
   return tokens.every(t=>terms.includes(t))
  })
@@ -169,7 +173,7 @@ function search(){
   const n=Number(q.value.trim().replace(/^d/i,''))
   found.sort((a,b)=>Number(b.number===n)-Number(a.number===n))
  }
- hits.innerHTML=list(found,'',digital?'Tidak ada hasil. Coba “template” atau “planner”.':'Tidak ada hasil. Coba “foto” atau “PDF”.')}
+ hits.innerHTML=list(found,'',aiMode?'Tidak ada hasil. Coba “latar” atau “wajah”.':digital?'Tidak ada hasil. Coba “template” atau “planner”.':'Tidak ada hasil. Coba “foto” atau “PDF”.')}
  q.onkeydown=e=>{if(e.key==='Enter')hits.querySelector('button')?.click()};q.oninput();q.focus()
 }
 function bag(){
@@ -251,7 +255,8 @@ function act(action){
  case 'checkout':if(['real','demo'].includes(id)){checkout(state.bag.filter(i=>!!get(i)?.live===(id==='real')));break}checkout(id==='bag'?[...state.bag]:[id],null,id!=='bag');break
  case 'pay':pay();break
  case 'resume':pending?.after?.(false);pending=null;break
- case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break
+ case 'models':MiniAI.open();break
+ case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.ai)MiniAI.open(p);else if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break
  }}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)act(b.dataset.action)})
 document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'){e.preventDefault();search()}})
