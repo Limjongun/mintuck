@@ -1,0 +1,60 @@
+.ai-art .redrawCover{display:grid;place-items:center;background:linear-gradient(130deg,#c4b5ff,#8471de)}
+.redrawCover svg{width:96%;height:96%;transform:rotate(-3deg)}
+.redraw .artView{position:static}
+.redraw .artBar strong{font-size:16px}
+.redraw .artBar button{font-size:13px}
+.redraw .rdBoard{display:grid;place-items:center;position:relative;min-height:250px;background:repeating-conic-gradient(#e4e4f2 0% 25%,#f7f7fc 0% 50%) 0 0/22px 22px;border-radius:18px;padding:19px}
+#artStudio #rdEmpty{display:grid;place-items:center;gap:8px;width:100%;min-height:220px;background:transparent}
+#rdEmpty svg{height:52px;width:52px;color:#7153da}
+#rdPins,#rdCompare{position:relative;max-width:100%;display:grid;place-items:center;width:fit-content}
+#rdPins canvas,#rdCompare canvas:first-child{display:block;max-width:100%;max-height:51dvh;width:auto;height:auto}
+#rdPins svg,#rdCompare canvas+canvas,#artStudio #rdCompare input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+#rdPins path{fill:#11102d80;stroke:#deff55;stroke-width:2;vector-effect:non-scaling-stroke}
+#artStudio #rdPins button{position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;min-height:32px;border-radius:50%;padding:0;touch-action:none;background:#d6fc47;border:2px solid #1b162e;cursor:grab;font-size:13px}
+#artStudio #rdPins button:active{cursor:grabbing;background:white}
+#rdCompare canvas+canvas{clip-path:inset(0 0 0 var(--split))}
+#rdCompare canvas:first-child{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#rdCompare i{position:absolute;left:var(--split);height:100%;width:2px;background:#fff;box-shadow:0 0 4px #16162580}
+#rdCompare i:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:32px;height:32px;background:#d6fc47;border-radius:50%;border:1px solid #383457}
+#artStudio #rdCompare input{opacity:0;cursor:ew-resize;z-index:1;touch-action:pan-y}
+#rdCompare:focus-within{outline:3px solid var(--purple)}
+#rdCompare span{position:absolute;top:-14px;background:#242332;color:white;padding:3px 8px;font-size:11px;border-radius:8px;pointer-events:none;right:0}
+#rdCompare span:first-of-type{left:0;right:auto}
+#rdResult,#rdAlign,.rdInfo{display:grid;gap:10px}
+#rdResult .artLine{justify-content:flex-start}
+#rdResult .artLine label{max-width:160px}
+#rdResult .artLine strong{align-self:flex-end;padding-bottom:10px}
+#rdPalette{display:flex;gap:6px;flex-wrap:wrap}
+#rdPalette label{display:flex;align-items:center;gap:5px;background:#ebeaf6;border-radius:11px;padding:5px 7px}
+#artStudio #rdPalette input{padding:0;cursor:pointer;border:0;border-radius:5px;margin:0;accent-color:#5840ae}
+#artStudio #rdPalette input[type=color]{width:34px;height:32px;background:none}
+#artStudio #rdPalette input[type=checkbox]{width:16px;height:16px}
+#rdPalette input:not(:checked)+input{opacity:.3}
+#rdPalette input::-webkit-color-swatch-wrapper{padding:0}
+#rdPalette input::-webkit-color-swatch{border:1px solid #0001;border-radius:6px}
+.redraw summary{list-style:none;display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:700;color:#50389d;padding:9px 0}
+.redraw summary:after{content:'+';margin-left:auto}
+.redraw details[open] summary:after{content:'−'}
+#rdAlign .artLine button,.redraw #rdProcess{display:flex;align-items:center;justify-content:center;gap:6px}
+#rdAlign svg,.redraw summary svg,.redraw #rdProcess svg{width:18px;height:18px}
+.redraw details>label{margin-top:10px}
+.redraw output{float:right;color:#6753bc}
+#artStudio .redraw #rdProcess{width:100%;font-weight:700;font-size:15px}
+.rdInfo progress{width:100%;accent-color:#7154ce}
+#artStudio #rdStatus{color:#563fa8;font-weight:650}
+#artStudio #rdStatus.artError{color:#a13625}
+#artStudio .redraw .artExports button{flex:1;border-radius:16px;min-height:44px}
+@media(max-width:720px){
+ .redraw .rdBoard{min-height:158px;padding:16px}
+ #rdPins canvas,#rdCompare canvas:first-child{max-height:41dvh}
+ #artStudio #rdEmpty{min-height:142px}
+ #artStudio #rdAlign button{font-size:12px;padding:8px}
+ #artStudio .redraw .artExports:has(button:nth-child(4)){display:flex;gap:4px}
+ #artStudio .redraw .artExports button{padding:8px 4px;font-size:12px}
+ .redraw .artSettings{gap:8px}
+}
+#rdCompare.painting i,#rdCompare.painting span{display:none}
+#rdCompare.painting canvas+canvas{cursor:crosshair;touch-action:none}
+#rdPaint{display:grid;gap:8px;background:#edebfa;padding:12px;border-radius:14px}
+#rdPaint select{padding:9px}
+#rdPaint input{margin-top:5px}

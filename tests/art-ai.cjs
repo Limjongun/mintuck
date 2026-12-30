@@ -1,5 +1,5 @@
 // Optional browser inference smoke test. With ART_MODELS, use previously downloaded
-// manifest assets by key. Without it, GET the pinned public assets (~497 MB).
+// manifest assets by key. Without it, GET the pinned public assets (~516 MB).
 const {chromium}=require('playwright')
 const {readFileSync}=require('node:fs')
 const {resolve}=require('node:path')
@@ -32,7 +32,7 @@ async function run(){
  const origin='http://127.0.0.1:'+server.address().port
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
  try{
-  for(const slug of ['restorasi','x4plus','pewarnaan','image-to-prompt']){
+  for(const slug of (process.env.REDRAW_ONLY?['redraw']:['redraw','restorasi','x4plus','pewarnaan','image-to-prompt'])){
    const name=slug==='x4plus'?'restorasi':slug
    const p=await browser.newPage({viewport:{width:360,height:760}})
    requests.length=0
@@ -42,13 +42,25 @@ async function run(){
      const image=new Image()
      image.src='/ai/sample.webp';await image.decode()
      const c=document.createElement('canvas'),ctx=c.getContext('2d')
-     c.width=c.height=name==='restorasi'?96:352
+     c.width=c.height=['redraw','restorasi'].includes(name)?96:352
      if(name==='pewarnaan')ctx.filter='grayscale(1)'
      ctx.drawImage(image,0,0,c.width,c.height)
      return c.toDataURL().split(',')[1]
    },name)
    await p.setInputFiles('#artFile',{name:'sample.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
    assert.equal(requests.length,0)
+   if(name==='redraw'){
+    await p.click('#rdAll')
+    await p.selectOption('[name=bg]','keep')
+    await p.click('#rdProcess')
+    await p.waitForSelector('#rdPalette input,.artError',{timeout:900000})
+    assert.equal(await p.locator('.artError').count(),0,await p.textContent('#rdStatus'))
+    assert.equal(await p.locator('#rdCompare canvas').last().evaluate(c=>c.width),192)
+    if(process.env.ART_MODELS)assert.ok(requests.includes('anime'))
+    await p.close()
+    console.log('ReDraw Anime 6B OK')
+    continue
+   }
    if(slug==='x4plus')await p.selectOption('[name=engine]','restore')
    await p.click('#artRun')
    await p.waitForSelector('[data-ext],.artError',{timeout:900000})

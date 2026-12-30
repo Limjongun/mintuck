@@ -3,7 +3,7 @@
 Navigasi utama membagi etalase menjadi tiga segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
-- [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 48 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
+- [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 49 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.

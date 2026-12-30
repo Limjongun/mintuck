@@ -7,6 +7,7 @@ const MintModels = (() => {
   const fast='https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0/'
   const tess='https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0/tesseract-core-simd-lstm'
   const assets = {
+    anime:['https://huggingface.co/RekluzLabs/realesrgan_anime6b.onnx/resolve/d5377ec6204295bca15f0a7967579dc5e25e2ae6/realesrgan_anime6b.onnx',18352469,'45bd54934aeabe8df744c8fdacb9e8846c9b55cb4e60c499db77405d1625a667'],
     general:['https://huggingface.co/tamnvcc/Real-ESRGAN-General-x4v3_float/resolve/5d54986bf904e8d88e3b0a26957ff40e3af7463c/onnx/model.onnx',4876654,'83adcbbe5f96dc323c839abef6ca540e719bbdbd4c1bc91ffc7526f83073bedf'],
     restore:["https://huggingface.co/bukuroo/RealESRGAN-ONNX/resolve/e45e9be5844c286aefee70aeabf99917cef1c9f2/realesrgan_x4plus-128.onnx", 67160311, "6a6f4a3d58553d40fdd443d9e5f4b2deb9b52bef1ec2947700fc2167ac876c7d"],
     ddcolor:["https://huggingface.co/edgetools/ddcolor/resolve/4755ae9f1f7a35a9e7693b96c2a88f3432cb6ab0/ddcolor-tiny-fp16.onnx", 135444402, "2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6"],
@@ -45,7 +46,7 @@ const MintModels = (() => {
     ortLoader: [ort+'ort-wasm-simd-threaded.mjs',20856,'30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8'],
     ortWasm: [ort+'ort-wasm-simd-threaded.wasm',11210254,'71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4']
   }
-  const names = {general:'Real-ESRGAN General x4v3',restore:'Real-ESRGAN x4plus',ddcolor:'DDColor Tiny FP16',florence:'Florence-2 Base FT Q8',ind:'OCR Indonesia',eng:'OCR Inggris',u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
+  const names = {anime:'Real-ESRGAN Anime 6B',general:'Real-ESRGAN General x4v3',restore:'Real-ESRGAN x4plus',ddcolor:'DDColor Tiny FP16',florence:'Florence-2 Base FT Q8',ind:'OCR Indonesia',eng:'OCR Inggris',u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
   const cacheName='minttuck-vision-v1'
   const parts=id=>id==='florence'?["fl_config", "fl_generation_config", "fl_decoder_model_merged_quantized", "fl_embed_tokens_quantized", "fl_encoder_model_quantized", "fl_vision_encoder_quantized", "fl_preprocessor_config", "fl_tokenizer", "fl_tokenizer_config"]:id==='whisper'?['whisper','decoder','asr','config','tokenizer','tokenizer_config','generation_config','preprocessor_config']:[id]
   const runtime=id=>id==='florence'?['asr','ort','ortLoader','ortWasm']:['ind','eng'].includes(id)?['tess','tessWasm']:

@@ -1,5 +1,5 @@
 // Disposable worker. Only versioned model files leave the application origin.
-importScripts('/ai/models.js?v=art1')
+importScripts('/ai/models.js?v=redraw1')
 const send=(label,value)=>postMessage({label,value})
 const url=(bytes,type='text/javascript')=>URL.createObjectURL(new Blob([bytes],{type}))
 const clip=(v,n)=>Math.min(n-1,Math.max(0,v))
@@ -49,8 +49,8 @@ async function restore(ort,net,src,scale,strength){
    const k=4*(clip(v+y-pad,h)*w+clip(u+x-pad,w))
    for(let ch=0;ch<3;ch++)rgb[ch*16384+128*v+u]=p[k+ch]/255
   }
-  const res=await net.run({image:new ort.Tensor('float32',rgb,[1,3,128,128])})
-  const data=res.upscaled_image.data
+  const res=await net.run({[net.inputNames[0]]:new ort.Tensor('float32',rgb,[1,3,128,128])})
+  const data=res[net.outputNames[0]].data
   for(let i=0;i<262144;i++){
    for(let ch=0;ch<3;ch++)image.data[4*i+ch]=255*data[ch*262144+i]
    image.data[4*i+3]=255
@@ -96,7 +96,7 @@ onmessage=async({data:{model,src,scale,strength,detail}})=>{
   if(model==='florence')postMessage({text:await prompt(files,ortURL,src,detail)})
   else{
    const net=await ort.InferenceSession.create(new Uint8Array(files[model]),{executionProviders:['wasm']})
-   const image=(model==='restore'||model==='general')?await restore(ort,net,src,scale,strength):await colorize(ort,net,src,strength)
+   const image=(model==='anime'||model==='restore'||model==='general')?await restore(ort,net,src,scale,strength):await colorize(ort,net,src,strength)
    postMessage({image},[image.data.buffer])
   }
  }catch(e){

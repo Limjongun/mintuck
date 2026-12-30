@@ -79,7 +79,8 @@ function openArt(p){
  modal.classList.add('artDialog')
  let stop
  cleanup=()=>{stop?.();modal.classList.remove('artDialog')}
- import('./art/studio.mjs').then(({mount})=>{
+ const editor=p.path==='redraw'?import('./art/redraw.mjs'):import('./art/studio.mjs')
+ editor.then(({mount})=>{
   if(host.isConnected&&modal.open)stop=mount(host,p)
  }).catch(e=>{host.textContent='Gagal memuat studio. Buka kembali alat ini.';console.error(e)})
 }

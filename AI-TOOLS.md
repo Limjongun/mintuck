@@ -1,6 +1,6 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Katalog memuat 48 alat dengan 3 alat Studio, 20 alat gambar, 15 alat audio, 8 alat OCR, dan 2 alat tanda tangan. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 49 alat dengan 4 alat Studio, 20 alat gambar, 15 alat audio, 8 alat OCR, dan 2 alat tanda tangan. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
 
 ## TTD massal
 
@@ -114,7 +114,7 @@ Jalankan `node tests/ai.cjs` dengan Playwright tersedia di Node dan Chromium ter
 
 ## Studio foto
 
-Buka [AI Tools → Studio](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio). Ketiga alat menjalankan inferensi lokal pada worker khusus. Foto tidak diunggah. Browser mengambil berkas runtime dan bobot dari jsDelivr serta Hugging Face, memeriksa SHA-256, lalu menyimpannya di Cache Storage bila tersedia. Ukuran berikut mencakup mesin untuk cache kosong.
+Buka [AI Tools → Studio](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio). Keempat alat mendukung inferensi lokal pada worker khusus. Foto tidak diunggah. Browser mengambil berkas runtime dan bobot dari jsDelivr serta Hugging Face, memeriksa SHA-256, lalu menyimpannya di Cache Storage bila tersedia. Ukuran berikut mencakup mesin untuk cache kosong.
 
 | Tautan | Model | Unduhan awal | Keluaran |
 | --- | --- | --- | --- |
@@ -125,3 +125,17 @@ Buka [AI Tools → Studio](https://minttuck.ekoalem55.workers.dev/#ai-tools/stud
 Foto pudar dapat memperoleh detail baru yang keliru. Pemulihan ini berfokus pada noise dan ketajaman. Kerusakan berat dan goresan besar bisa tetap terlihat. Warna dan deskripsi merupakan perkiraan. Uji input kecil terlebih dahulu di HP. Ukuran unduhan lebih kecil daripada kebutuhan memori saat inferensi.
 
 Setelah build, jalankan `node tests/art-ai.cjs` dengan Playwright dan Chromium. Gunakan `ART_MODELS` untuk menunjuk direktori berkas bernama sesuai kunci di `dist/ai/models.js`. Mode tersebut mengalihkan URL ke server uji lokal dan tetap memverifikasi bobot. Tanpa direktori tersebut pengujian mengunduh berkas publik. Jangan memakai foto pelanggan untuk pengujian.
+
+### AI ReDraw
+
+[Buka AI ReDraw](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio/redraw). Foto dan hasil kerja tidak dikirim ke API MintTuck. Worker memakai cache bersama untuk runtime ONNX dan bobot model. Belum ada biaya kredit. Penutupan dialog mengakhiri proses dan menghapus sesi penyuntingan.
+
+1. Pilih foto JPEG, PNG, atau WebP hingga 20 MB. Gunakan deteksi area atau pilih foto penuh. Koreksi empat sudut mengikuti bidang sablon. Tombol panah dapat menggeser titik yang dipilih.
+2. Pilih salah satu dari tujuh preset. Logo Racing memakai pemisahan warna cerah dengan latar kain gelap. Untuk sumber datar atau latar transparan, coba Logo Recovery dan Pertahankan.
+3. Opsi Cepat menjalankan koreksi geometri dan warna tanpa model. Pilihan neural menggunakan Real-ESRGAN Anime 6B (bawaan, bobot 18,35 MB, total awal 29,63 MB), General x4v3 atau x4plus. Hasil kerja AI dua kali dimensi area setelah pembatasan ukuran. Sisi input maksimum 624 px (Anime), 832 px (General), 416 px (x4plus), atau 1.248 px (Cepat). CPU bisa memerlukan beberapa menit. Gunakan sisi 208 px untuk percobaan.
+4. Periksa garis, warna dan tulisan dengan pembanding. Atur palet, matikan warna, atau gunakan kuas dan penghapus dengan riwayat 12 sapuan. Pemrosesan ulang mereset koreksi tangan. Hasil AI terakhir dipakai kembali jika area, model dan ukuran tetap sama.
+5. Pilih lebar cetak. PNG memuat piksel hasil dan transparansi. SVG dikelompokkan berdasarkan warna. PDF dan EPS berisi path. DXF berisi kontur tertutup dalam mm, tinjau sisi berimpit sebelum cutting. Penyaringan bintik hanya memengaruhi hasil vektor.
+
+Deteksi awal menggunakan perbedaan warna dari tepi dan komponen tersambung. Koreksi perspektif memakai homografi empat titik di JavaScript. Koreksi cahaya, segmentasi palet, penghalusan dan penutupan celah dijalankan di worker. Koreksi bidang datar tidak memperbaiki lipatan tiga dimensi secara penuh. Huruf yang tertutup, warna cetak dan detail aus perlu diverifikasi dengan desain asli.
+
+Jalankan `node tests/redraw.cjs` setelah build untuk mencoba semua preset dan kelima ekspor tanpa koneksi model. Gunakan `REDRAW_ONLY=1 node tests/art-ai.cjs` untuk menguji jalur Anime 6B secara terpisah. [Model ONNX Anime 6B](https://huggingface.co/RekluzLabs/realesrgan_anime6b.onnx/tree/d5377ec6204295bca15f0a7967579dc5e25e2ae6) dan [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN).

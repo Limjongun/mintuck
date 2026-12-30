@@ -120,7 +120,7 @@ async function run(){
       await p.waitForSelector('.artModel:not([hidden])')
       await close()
     }
-    assert.equal(await p.locator('.creative-art').count(),3)
+    assert.equal(await p.locator('.creative-art').count(),4)
     assert.deepEqual(errors,[]);assert.deepEqual(external,[])
     console.log('Art Studio OK')
   }finally{await browser.close()}
