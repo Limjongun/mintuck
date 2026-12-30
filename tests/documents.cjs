@@ -1,0 +1,150 @@
+// Local-only PDF and Word browser regression suite
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const {createServer}=require('node:http')
+const {readFile}=require('node:fs/promises')
+const {resolve,extname,sep}=require('node:path')
+const root=resolve(__dirname,'../dist')
+const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.woff':'font/woff','.svg':'image/svg+xml'}
+const server=createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost')
+  const f=resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
+  if(req.method!=='GET'||!f.startsWith(root+sep)){res.writeHead(403);return res.end()}
+  if(url.pathname.startsWith('/api/')){
+    res.setHeader('Content-Type','application/json')
+    return res.end(JSON.stringify({user:null,categories:[],products:[],subcategories:[]}))
+  }
+  try{res.setHeader('Content-Type',types[extname(f)]||'application/octet-stream');res.end(await readFile(f))}
+  catch{res.writeHead(404);res.end()}
+})
+async function run(){
+  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+  const origin='http://127.0.0.1:'+server.address().port
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+  try{
+    const p=await browser.newPage({viewport:{width:390,height:844}})
+    p.setDefaultTimeout(8000)
+    const errors=[]
+    p.on('pageerror',e=>{errors.push(e.message);console.warn(e)})
+    p.on('request',r=>{if(r.method()!=='GET'||!['blob:', 'data:'].includes(new URL(r.url()).protocol)&&new URL(r.url()).origin!==origin)errors.push('unexpected '+r.method()+' '+r.url().slice(0,60))})
+    await p.goto(origin+'/#tools/pdf-surat')
+    const fixture=await p.evaluate(async()=>{
+     const c=document.createElement('canvas');c.width=120;c.height=70
+     const g=c.getContext('2d');g.fillStyle='#008844';g.fillRect(0,0,60,70)
+     const jpg=c.toDataURL('image/jpeg'),png=c.toDataURL('image/png'),e=await lib('pdf')
+     const doc=await e.PDFDocument.create(),j=await doc.embedJpg(jpg),a=await doc.embedPng(png)
+     for(const r of [0,90,180,270]){
+      const page=doc.addPage([430,640])
+      page.setCropBox(10,20,400,600);page.setRotation(e.degrees(r))
+      page.drawText('MintTuck halaman '+r,{x:32,y:560,size:16})
+      page.drawImage(j,{x:25,y:200,width:120,height:70})
+      page.drawImage(a,{x:160,y:200,width:120,height:70})
+     }
+     return {pdf:await doc.saveAsBase64(),jpg:jpg.split(',')[1],png:png.split(',')[1]}
+    })
+    const pdfBuffer=Buffer.from(fixture.pdf,'base64')
+    const click=s=>p.click(s)
+    async function done(){
+     await p.waitForFunction(()=>document.querySelector('#docBusy')?.hidden,null,{timeout:60000})
+     const msg=await p.textContent('#docError')
+     assert.equal(msg,'')
+    }
+    async function upload(buf,name='Uji.pdf'){
+     await p.setInputFiles('#docFile',{name,mimeType:name.endsWith('.pdf')?'application/pdf':'application/octet-stream',buffer:buf})
+     await done()
+     assert(await p.isVisible('#docReady'))
+     assert(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth+2))
+    }
+    async function open(path,bytes=pdfBuffer,name){
+     await p.goto(origin+'/#tools/pdf-surat/'+path)
+     await p.waitForSelector('[data-tool="'+path+'"] #docFile',{state:'attached'})
+     await upload(bytes,name)
+    }
+    async function save(){
+     await click('#docMake');await done()
+    }
+    const output=async(selector='#docLink')=>Buffer.from(await p.evaluate(async s=>{
+     const b=await (await fetch(document.querySelector(s).href)).arrayBuffer()
+     return new Uint8Array(b).toBase64()
+    },selector),'base64')
+    require('../dist/pdf.js');require('../dist/zip.js')
+    await click('[data-action="open:mt121"]')
+    await upload(pdfBuffer)
+    await p.selectOption('#docMode','custom')
+    await p.fill('#docRange','0-6')
+    await click('#docMake')
+    await p.waitForSelector('#docError:not(:empty)')
+    assert(!await p.isVisible('#docLink'))
+    await p.fill('#docRange','1, 3')
+    await p.selectOption('#docFormat','PNG')
+    await p.selectOption('#docDpi','72')
+    await save()
+    const files=(await zip.loadAsync(await output())).files
+    assert.equal(Object.keys(files).length,2)
+    const bytes=await files['Uji-hal-001.png'].async('nodebuffer')
+    assert.equal(bytes.readUInt32BE(16),400);assert.equal(bytes.readUInt32BE(20),600)
+    await p.selectOption('#docFormat','JPG');await p.selectOption('#docMode','current')
+    await save();assert.equal((await output()).readUInt16BE(0),0xffd8)
+    console.log('121 page dimensions, JPG, PNG, ranges, ZIP')
+    await open('ekstrak-gambar');await save()
+    assert.equal(await p.locator('.dc-images img').count(),2,await p.innerText('#docReport'))
+    const jpg=await output('.dc-images a[download$="jpg"]')
+    assert(jpg.equals(Buffer.from(fixture.jpg,'base64')),'original JPEG bytes')
+    await click('#docZip');await done()
+    assert.equal(Object.keys((await zip.loadAsync(await output())).files).length,2)
+    console.log('122 native JPEG and transparent PNG, deduplication')
+    await open('crop-pdf')
+    await p.fill('[data-side=left]','10')
+    await save()
+    const cropped=await pdf.PDFDocument.load(await output())
+    assert.deepEqual(cropped.getPages().map(pg=>Object.values(pg.getCropBox()).map(Math.round)),[[50,50,340,540],[30,80,360,510],[30,50,340,540],[30,50,360,510]])
+    console.log('123 crop boxes for 4 rotations')
+    await open('edit-pdf')
+    await click('[data-add=text]')
+    await p.fill('[data-key=text]','Edisi baru')
+    await click('[data-add=rect]');await click('#docUndo');await click('#docRedo')
+    await click('[data-add=highlight]')
+    await p.setInputFiles('#docPhoto',{name:'photo.png',mimeType:'image/png',buffer:Buffer.from(fixture.png,'base64')})
+    await p.waitForFunction(()=>document.querySelectorAll('#docLayer image').length===1)
+    await click('#docNext');await click('[data-add=draw]')
+    const a=await p.locator('#docLayer').boundingBox()
+    await p.mouse.move(a.x+30,a.y+30);await p.mouse.down()
+    await p.mouse.move(a.x+80,a.y+85,{steps:10});await p.mouse.up()
+    assert.equal(await p.locator('#docLayer polyline').count(),1)
+    await save()
+    const edited=await output()
+    assert.equal((await pdf.PDFDocument.load(edited)).getPageCount(),4)
+    console.log('124 text, shapes, highlight, image, pen and undo/redo')
+    await open('formulir-pdf')
+    await click('[data-add=text]');await p.fill('[data-key=value]','Alem')
+    await click('[data-add=check]');await p.check('#docProps [data-key=value]')
+    await click('#docNext');await click('[data-add=radio]');await p.selectOption('#docProps [data-key=value]','Ya')
+    await click('[data-add=select]');await p.selectOption('#docProps [data-key=value]','Tidak')
+    await save()
+    const formPdf=await output(),form=(await pdf.PDFDocument.load(formPdf)).getForm()
+    assert.equal(form.getFields().length,4)
+    assert.equal(form.getTextField('Kolom 1').getText(),'Alem')
+    assert(form.getCheckBox('Kolom 2').isChecked())
+    assert.equal(form.getRadioGroup('Kolom 3').getSelected(),'Ya')
+    assert.equal(form.getDropdown('Kolom 4').getSelected()[0],'Tidak')
+    await click('#docChange')
+    await upload(formPdf)
+    await p.fill('#docFill textarea','Data revisi');await save()
+    assert.equal((await pdf.PDFDocument.load(await output())).getForm().getTextField('Kolom 1').getText(),'Data revisi')
+    await p.check('#docFlat');await save()
+    assert.equal((await pdf.PDFDocument.load(await output())).getForm().getFields().length,0)
+    console.log('125 AcroForm creation, refill and flatten')
+    await p.setViewportSize({width:1280,height:940})
+    await open('pdf-ke-word');await save()
+    const word=await output(),docx=await zip.loadAsync(word)
+    const xml=await docx.file('word/document.xml').async('string')
+    assert(xml.includes('MintTuck'))
+    assert(Object.keys(docx.files).some(k=>k.startsWith('word/media/')))
+    console.log('126 DOCX has text and media')
+    await open('word-ke-pdf',word,'roundtrip.docx')
+    assert((await pdf.PDFDocument.load(await output())).getPageCount()>=1)
+    console.log('127 DOCX returns readable PDF')
+    assert.deepEqual(errors,[])
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

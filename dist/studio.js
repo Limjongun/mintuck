@@ -410,7 +410,7 @@ D(24,[I('Foto produk',true),color('Warna latar'),tolerance(),N('Sisi kanvas px',
 async function pdfDoc(f){const pdf=await lib('pdf');return f?pdf.PDFDocument.load(await f.arrayBuffer()):pdf.PDFDocument.create()}
 async function pdfFile(doc,name='Dokumen.pdf'){return file(name,b(await doc.save(),'application/pdf'))}
 async function readPdf(f){
- const pdfjs=await import('./pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.mjs',document.baseURI).href
+ await import('./ai/ocr-compat.mjs');const pdfjs=await import('./pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('ai/ocr-pdf-worker.mjs',document.baseURI).href
  const doc=await pdfjs.getDocument({data:await f.arrayBuffer(),isEvalSupported:false,useSystemFonts:true,disableFontFace:false}).promise
  check(doc.numPages<=120,'Gunakan PDF maksimal 120 halaman.');return doc
 }

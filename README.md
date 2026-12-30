@@ -2,7 +2,7 @@
 
 Navigasi utama membagi etalase menjadi dua segmen.
 
-- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 120 alat browser dalam 10 kelompok, masing-masing 12 alat, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
+- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 127 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
@@ -58,6 +58,8 @@ Setiap kartu memiliki pratinjau kosong, format, kode dan harga simulasi Rp3.000.
 Untuk pratinjau tanpa Google, gunakan server statis dari direktori proyek.
 
 ```sh
+npm ci
+npm run build
 python3 -m http.server 8000 --directory dist
 ```
 
@@ -82,6 +84,7 @@ Jalankan pemeriksaan fungsi dengan Node.js 24. Untuk pengujian browser, gunakan 
 
 ```sh
 npm ci
+npm run build
 node --test tests/auth.mjs
 node tests/smoke.cjs
 bash tests/stage.sh
@@ -121,6 +124,7 @@ Untuk rilis berikutnya, bersihkan berkas uji dari dist, pastikan Wrangler sudah 
 
 ```sh
 npm ci
+npm run build
 node --test tests/auth.mjs
 npx wrangler d1 migrations apply minttuck-auth --remote
 npx wrangler deploy --keep-vars
@@ -205,3 +209,15 @@ Pilih SHA-256 lengkap dari daftar. Gunakan direktori sementara baru untuk setiap
 - Pastikan checksum, struktur, isi tabel, relasi, bukti transaksi dan kredit lolos. Hasil `foreign_key_check` harus kosong dan `quick_check` harus `ok`. Skrip mendefinisikan seluruh tabel sebelum mengisi data dan memasang pemicu setelahnya agar impor tidak memproses pembayaran dua kali.
 - Simulasi memakai D1 lokal. Jangan ganti `--local` dengan `--remote`. Untuk insiden nyata, pertahankan salinan produksi saat ini, pulihkan ke target baru yang terisolasi, matikan pengiriman email di target, cocokkan transaksi setelah waktu snapshot dengan merchant, cabut sesi lama dan tinjau saldo serta hak akses sebelum mengalihkan trafik. Simpan target lama untuk pembatalan perpindahan.
 - Snapshot dibuat sesuai kebutuhan. Kedua D1 berada di satu akun Cloudflare. Belum ada penyalinan terjadwal ke penyimpanan independen. Arsip memuat data sensitif termasuk riwayat transaksi dan tautan berkas. Kompresi tidak mengenkripsi arsip. Batasi akses ke D1 cadangan, jangan hubungkan ke Worker publik, dan jangan unggah ekspor ke Git. Cadangkan berkas Drive dan rahasia Worker secara terpisah.
+
+## Dokumen lokal · 121–127
+
+Jalankan `npm ci` dan `npm run build` sebelum menjalankan server statis dan sebelum deploy. Build menyiapkan modul Word dan font lokal di `dist/docs/generated/`. Tidak ada pengiriman berkas ke server konversi. Uji dengan `node tests/documents.cjs` dan Chromium dari Playwright atau variabel `CHROMIUM_PATH`.
+
+- [PDF ke JPG/PNG](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/pdf-ke-jpg) — Ekspor halaman pilihan pada 72–300 DPI. Unduh gambar atau ZIP.
+- [Ekstrak gambar PDF](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/ekstrak-gambar) — Ambil gambar tertanam pada resolusi aslinya. Pilih gambar sebelum mengunduh.
+- [Crop PDF](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/crop-pdf) — Pangkas margin secara visual atau atur persentase setiap sisi. Terapkan ke halaman pilihan.
+- [Edit dan anotasi PDF](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/edit-pdf) — Tambahkan teks, gambar, bentuk, sorotan atau coretan ke halaman PDF.
+- [Formulir PDF interaktif](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/formulir-pdf) — Isi formulir atau buat kolom teks, centang dan pilihan yang bisa diisi di pembaca PDF.
+- [PDF ke Word](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/pdf-ke-word) — Ubah PDF menjadi DOCX untuk disunting. Tinjau kembali tata letak dokumen kompleks.
+- [Word ke PDF](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/word-ke-pdf) — Konversi DOC atau DOCX dan tinjau halaman sebelum mengunduh PDF.

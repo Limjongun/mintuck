@@ -1,5 +1,14 @@
 {
   "dependencies": {
     "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/arimo": "0.4.3",
+    "@expo-google-fonts/tinos": "0.4.2",
+    "esbuild": "0.28.2",
+    "reamkit": "1.40.1"
+  },
+  "scripts": {
+    "build": "node scripts/build-docs.mjs"
   }
 }
