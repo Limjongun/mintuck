@@ -23,3 +23,4 @@ for(const name of ['Arimo','Tinos']){
 }
 await writeFile(dest+'licenses.txt',licenses.join('\n\n'))
 
+await import('./build-art.mjs')

@@ -1,0 +1,63 @@
+dialog.artDialog{width:min(960px,95vw)}
+.artDialog .content{padding:18px 22px 22px}
+#artStudio{font-size:14px;line-height:1.45}
+#artStudio [hidden]{display:none!important}
+#artStudio small,#artStudio a{color:#55536c;font-size:13px;overflow-wrap:anywhere}
+#artStudio button,#artStudio .artBtn{background:#eae8f6;min-height:39px;border-radius:12px;padding:9px 13px;cursor:pointer;font-size:14px;font-weight:650}
+#artStudio button:hover:not(:disabled),#artStudio .artBtn:hover{background:#dfdafc}
+#artStudio button:disabled{opacity:.54;cursor:default}
+#artStudio .artPrimary,#artStudio .artExports button:first-child{background:#d9fd42;color:#14151c;min-height:45px;border-radius:24px}
+#artStudio .artPrimary:hover:not(:disabled),#artStudio .artExports button:first-child:hover{background:#caf32b}
+.artLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,34%);gap:22px;align-items:start}
+.artLayout *{min-width:0}
+.artView,.artSettings,.artSettings fieldset,.layerPanel{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.artView{position:sticky;top:0}
+.artSettings fieldset{border:0;padding:0;margin:0}
+.artSettings fieldset:empty,#artResult:empty,.artExports:empty,#artStatus:empty{display:none}
+.artSettings label{font-size:14px}
+.artSettings input:not([type=range]),.artSettings select{padding:9px;border-color:#d5d4e4;border-radius:10px;font-size:15px}
+.artLine,.artBar,.artExports,.artIcons,.artPrivacy,#artStudio .artCheck,#artStudio .artPick{display:flex;gap:8px;align-items:center}
+.artBar,.artPick,.artLine{justify-content:space-between}
+.artLine label:not(.artBtn){flex:1}
+#artStudio .artCheck input{margin:0;accent-color:#6144c9;width:17px;height:17px}
+#artStudio .artPick{cursor:pointer;position:relative;justify-content:flex-start;padding:14px;border:1px dashed #8472d6;border-radius:16px;background:#f0edff;color:#392581}
+#artStudio .artPick:focus-within{outline:2px solid #7152e1}
+#artStudio .artPick svg{height:24px;width:31px;flex:none}
+#artStudio .artPick b,#artStudio .artPick small{display:block;overflow-wrap:anywhere}
+#artStudio .artPick input{position:absolute;inset:0;margin:0;height:100%;width:100%;opacity:0;cursor:pointer}
+.artStage{display:grid;place-items:center;border:1px solid #dfdfea;border-radius:18px;height:clamp(270px,47vh,500px);overflow:hidden;background:repeating-conic-gradient(#edeef7 0% 25%,#fafaff 0% 50%) 0 0/24px 24px}
+#artStudio .artStage>button{display:grid;gap:8px;place-items:center;background:transparent;width:100%;height:100%}
+.artStage button svg{color:#6f56d2;width:52px;height:52px}
+.artStage>img,.artStage>canvas{display:block;max-width:100%;max-height:100%;object-fit:contain;grid-area:1/1}
+.artStage{grid-template:100% / 100%}
+.artStage>img{width:100%;height:100%}
+.artModel{background:#222132;color:white;padding:12px 14px;border-radius:12px;font-size:13px}
+.artExports,.artIcons{flex-wrap:wrap;justify-content:center}
+.artSettings progress{accent-color:#6747c8;width:100%}
+#artStudio #artStatus{font-weight:650;color:#50349d}
+#artStudio #artStatus.artError{color:#a12621}
+.artPrivacy svg{width:15px;height:15px}
+.artSettings a{justify-self:start}
+.layerList{max-height:180px;overflow:auto}
+#artStudio .layerPanel button{padding:8px;font-size:13px}
+.layerList .artLine{margin-bottom:4px}
+.layerList button svg{width:18px}
+.layerList button:last-child{text-align:left;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#artStudio .layerList button[aria-pressed=true]{background:#5541ae;color:white}
+.ai-art .creative-art,.ai-art .creative-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center 42%;filter:none}
+.ai-art .creative-art img:first-child{filter:grayscale(1)}
+.a-restorasi .creative-art img:first-child{filter:sepia(.6) contrast(.66) blur(1.6px)}
+.creative-art img+img{clip-path:polygon(52% 0,100% 0,100% 100%,44% 100%)}
+.a-image-to-prompt .creative-art img+img{clip-path:none}
+.creative-art b{position:absolute;left:10px;bottom:10px;border-radius:9px;padding:5px 10px;background:#222238ed;color:white;font-size:12px;letter-spacing:.06em}
+@media(max-width:720px){
+ .artDialog .content{padding:12px 15px 18px}
+ .artLayout{grid-template-columns:minmax(0,1fr);gap:14px}
+ .artView{position:static;gap:8px}
+ .artStage{height:clamp(150px,29dvh,280px)}
+ #artStudio .artExports button{padding:8px 11px;font-size:13px}
+ .artSettings input:not([type=range]),.artSettings select{font-size:16px}
+ .artIcons img:first-child{display:none}
+}
+
+@media(max-width:720px){.artExports:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}.artExports:has(button:nth-child(4)) button{border-radius:24px!important;min-height:44px!important}}

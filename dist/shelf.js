@@ -65,6 +65,18 @@ function combine(small){
  full.push({id:'mt128',num:128,path:'md-reader',name:'MD Reader',ic:'BookOpen',price:0,cat:shelves[5],
   sub:'Buka dan baca file Markdown',desc:'Buka file .md atau tempel teks. Cari isi dokumen, jelajahi daftar isi dan salin kode langsung di browser.',
   tags:'128 md reader markdown viewer readme baca pembaca berkas file .markdown teks pratinjau catatan kode'})
+ const creative=[
+  ['vektor-svg','PNG/JPG ke SVG','Ubah logo jadi kurva per warna','trace vektor asli sablon','Palette'],
+  ['vektor-pdf','PNG/JPG ke PDF vektor','Atur lebar cetak dalam milimeter','vector path cetak percetakan','FileText'],
+  ['eps-dxf','Gambar ke EPS & DXF','Ekspor kurva atau kontur CAD','plotter cutting laser autocad','Scissors'],
+  ['editor-psd','Editor PSD','Susun dan edit layer gambar','photoshop lapisan komposisi','Layers'],
+  ['preview-desain','Preview AI, EPS & RAW','Buka desain dan foto kamera','illustrator dng nikon canon preview','Eye'],
+  ['favicon','PNG ke ICO','Buat paket favicon berbagai ukuran','website icon logo ico zip','Grid2X2']
+ ]
+ creative.forEach(([path,name,sub,tags,ic],i)=>{
+  const num=129+i
+  full.push({num,id:'mt'+num,artTool:true,path,name,sub,desc:sub,tags:[name,sub,tags,num].join(' '),ic,price:0,cat:shelves[1]})
+ })
  const first=['pdf','photo','jersey','csv','timer','match'].map(id=>full.find(p=>p.id===id)||small.find(p=>p.id===id))
  return [...first,...full.filter(p=>!first.includes(p))]
 }

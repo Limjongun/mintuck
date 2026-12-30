@@ -1,8 +1,9 @@
 # MintTuck
 
-Navigasi utama membagi etalase menjadi dua segmen.
+Navigasi utama membagi etalase menjadi tiga segmen.
 
-- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 128 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
+- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
+- [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 48 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
@@ -227,3 +228,18 @@ Jalankan `npm ci` dan `npm run build` sebelum menjalankan server statis dan sebe
 [Buka MD Reader](https://minttuck.ekoalem55.workers.dev/#tools/teks-belajar/md-reader) di Teks & Belajar. Gunakan `npm ci` lalu `npm run build` untuk menyiapkan parser Markdown dan pewarnaan kode lokal. Jalankan `node tests/reader.cjs` dengan Playwright dan Chromium.
 
 Satu file teks UTF-8 berukuran maksimal 2 MB per sesi. Markdown diproses di Web Worker. Elemen HTML mentah tampil sebagai teks, tautan eksternal perlu tindakan pengguna, gambar HTTPS perlu persetujuan per gambar. Isi dokumen tidak disimpan di akun atau penyimpanan browser oleh aplikasi. Unduh salinan sebelum menutup perubahan.
+
+## Foto dan desain · 129–134
+
+Buka [Foto dan desain](https://minttuck.ekoalem55.workers.dev/#tools/foto-desain). Tambahkan slug setelah kategori untuk membuka editor langsung.
+
+| Slug | Pemrosesan lokal | Batas |
+| --- | --- | --- |
+| `vektor-svg`, `vektor-pdf`, `eps-dxf` | VTracer WASM di worker. Kontur yang sama menjadi SVG grup warna, PDF dengan path, EPS atau DXF dalam mm | PNG/JPG ≤20 MB, sisi analisis 480–1.600 px, 2–32 warna. Untuk DXF, tinjau garis batas bersama sebelum memotong. |
+| `editor-psd` | ag-psd membaca dan menulis layer piksel. Geser, ganti nama, susun ulang, sembunyikan, salin, hapus atau tambah gambar. Unduh salinan PSD atau PNG | RGB 8-bit ≤60 MB, 12 MP, maksimum 8.192 px. Grup diratakan. Efek, mask, teks aktif, objek pintar dan sebagian mode campur tidak dipertahankan. |
+| `preview-desain` | PDF.js untuk AI kompatibel PDF, Ghostscript untuk EPS/PS, LibRaw untuk foto kamera | ≤60 MB. Halaman pertama PS. RAW setengah resolusi atau thumbnail yang ditandai bila tersedia. Warna dan font pratinjau dapat berbeda. |
+| `favicon` | ICO berisi enam PNG 16–256 px. ZIP juga memuat sembilan PNG terpisah dan web manifest | PNG ≤20 MB. Sumber persegi transparan minimal 512 px disarankan. |
+
+Jalankan `npm ci` dan `npm run build` sebelum deploy. Modul di `dist/art/` memuat dependensi sesuai alat. Build membuat aset di `dist/docs/generated/` termasuk `art-licenses.txt`. Ghostscript WASM 0.0.2 dijalankan terpisah lewat CLI di worker sementara. [Sumber Ghostscript WASM](https://github.com/jsscheller/ghostscript-wasm). Tidak ada perubahan D1, pembayaran atau autentikasi.
+
+Dengan Playwright dan Chromium, jalankan `node tests/art.cjs` untuk uji lokal. Tambahkan `RAW_SAMPLE=/lokasi/contoh.dng` untuk uji RAW. `CHROMIUM_PATH` dapat menunjuk ke executable browser. Uji AI terpisah dijelaskan di AI-TOOLS.md.

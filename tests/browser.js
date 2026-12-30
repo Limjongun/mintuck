@@ -59,6 +59,8 @@
  }else if(p.id==='mt128'){
  act('run:'+p.id)
  await wait(()=>document.querySelector('#mdHost')?.shadowRoot?.querySelector('#pick'))
+ }else if(p.artTool){
+ act('run:'+p.id);await wait(()=>document.querySelector('#artFile'))
  }else if(p.path&&p.num>=121){
  act('run:'+p.id)
  await wait(()=>document.querySelector('#docStudio')?.dataset.tool===p.path&&document.querySelector('#docFile'))

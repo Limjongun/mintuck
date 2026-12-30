@@ -1,6 +1,6 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Katalog memuat 45 alat dengan 20 alat gambar, 15 alat audio, 8 alat OCR, dan 2 alat tanda tangan. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 48 alat dengan 3 alat Studio, 20 alat gambar, 15 alat audio, 8 alat OCR, dan 2 alat tanda tangan. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
 
 ## TTD massal
 
@@ -111,3 +111,17 @@ Gunakan HTTPS atau localhost, browser modern dengan Worker, OffscreenCanvas, Web
 Jalankan `node --test tests/audio.mjs` untuk memeriksa format, batas waktu, perhitungan dan PCM. Untuk menguji semua alat audio bersama alat gambar, jalankan `AUDIO_FIXTURE=/path/ucapan.wav VIDEO_FIXTURE=/path/video.webm node tests/ai.cjs`. Gunakan WAV berisi ucapan Indonesia yang jelas sejak awal selama 6–10 detik. Chromium memakai berkas ini sebagai mikrofon simulasi. Video opsional harus memiliki trek ucapan. Tanpa variabel audio, tes browser tetap memeriksa jumlah kartu audio dan alur gambar.
 
 Jalankan `node tests/ai.cjs` dengan Playwright tersedia di Node dan Chromium terpasang. Gunakan `CHROMIUM_PATH` bila lokasi Chromium khusus. Server pengujian hanya mendengarkan localhost, tanpa akun dan tanpa pesanan. Uji mengunduh model asli dan memeriksa PNG, navigasi, ukuran viewport, koreksi, pemakaian ulang cache, serta penghapusan. Untuk pengujian manual, jalankan `python3 -m http.server 8765 --bind 127.0.0.1 -d dist` lalu buka `http://127.0.0.1:8765/#ai-tools`. API akun dan katalog produk memerlukan Worker. Ikuti README untuk rilis ke Worker yang sudah ada.
+
+## Studio foto
+
+Buka [AI Tools → Studio](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio). Ketiga alat menjalankan inferensi lokal pada worker khusus. Foto tidak diunggah. Browser mengambil berkas runtime dan bobot dari jsDelivr serta Hugging Face, memeriksa SHA-256, lalu menyimpannya di Cache Storage bila tersedia. Ukuran berikut mencakup mesin untuk cache kosong.
+
+| Tautan | Model | Unduhan awal | Keluaran |
+| --- | --- | --- | --- |
+| [Restorasi](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio/restorasi) | Real-ESRGAN General x4v3 atau x4plus | 16,16 atau 78,44 MB | PNG 2× atau 4× dari input kerja. Potongan 128 px dengan margin 12 px. Sisi terpanjang input dibatasi 208, 416 atau 832 px. |
+| [Pewarnaan](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio/pewarnaan) | DDColor Tiny FP16 | 146,72 MB | Model memprediksi kanal a dan b dalam Lab. Hasil memakai luminans sumber hingga sisi 2.048 px. |
+| [Image to Prompt](https://minttuck.ekoalem55.workers.dev/#ai-tools/studio/image-to-prompt) | Florence-2 Base FT Q8 | 289,21 MB | Deskripsi bahasa Inggris, orientasi dan gaya pilihan. Bisa disunting, disalin atau disimpan sebagai TXT. |
+
+Foto pudar dapat memperoleh detail baru yang keliru. Pemulihan ini berfokus pada noise dan ketajaman. Kerusakan berat dan goresan besar bisa tetap terlihat. Warna dan deskripsi merupakan perkiraan. Uji input kecil terlebih dahulu di HP. Ukuran unduhan lebih kecil daripada kebutuhan memori saat inferensi.
+
+Setelah build, jalankan `node tests/art-ai.cjs` dengan Playwright dan Chromium. Gunakan `ART_MODELS` untuk menunjuk direktori berkas bernama sesuai kunci di `dist/ai/models.js`. Mode tersebut mengalihkan URL ke server uji lokal dan tetap memverifikasi bobot. Tanpa direktori tersebut pengujian mengunduh berkas publik. Jangan memakai foto pelanggan untuk pengujian.

@@ -5,10 +5,15 @@
   "devDependencies": {
     "@expo-google-fonts/arimo": "0.4.3",
     "@expo-google-fonts/tinos": "0.4.2",
+    "@jspawn/ghostscript-wasm": "0.0.2",
+    "@visioncortex/vtracer": "1.1.0",
+    "ag-psd": "34.4.3",
     "esbuild": "0.28.2",
     "highlight.js": "11.13.0",
+    "libraw-wasm-nothread": "1.6.0-nothread.1",
     "marked": "18.4.5",
-    "reamkit": "1.40.1"
+    "reamkit": "1.40.1",
+    "svgpath": "2.8.0"
   },
   "scripts": {
     "build": "node scripts/build-docs.mjs"

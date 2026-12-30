@@ -7,6 +7,19 @@ const MintModels = (() => {
   const fast='https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.1.0/'
   const tess='https://cdn.jsdelivr.net/npm/tesseract.js-core@6.0.0/tesseract-core-simd-lstm'
   const assets = {
+    general:['https://huggingface.co/tamnvcc/Real-ESRGAN-General-x4v3_float/resolve/5d54986bf904e8d88e3b0a26957ff40e3af7463c/onnx/model.onnx',4876654,'83adcbbe5f96dc323c839abef6ca540e719bbdbd4c1bc91ffc7526f83073bedf'],
+    restore:["https://huggingface.co/bukuroo/RealESRGAN-ONNX/resolve/e45e9be5844c286aefee70aeabf99917cef1c9f2/realesrgan_x4plus-128.onnx", 67160311, "6a6f4a3d58553d40fdd443d9e5f4b2deb9b52bef1ec2947700fc2167ac876c7d"],
+    ddcolor:["https://huggingface.co/edgetools/ddcolor/resolve/4755ae9f1f7a35a9e7693b96c2a88f3432cb6ab0/ddcolor-tiny-fp16.onnx", 135444402, "2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6"],
+    fl_config:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/config.json", 5432, "d90c22ed72eb55291f183fcd9b98ebd3bd3d92bfcffb6c7f6e1606085e793525"],
+    fl_generation_config:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/generation_config.json", 292, "7b8eb17bbd6cf8a07f619ad83ae03881eff05b6b9237bab89005b40e77783c29"],
+    fl_decoder_model_merged_quantized:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/onnx/decoder_model_merged_quantized.onnx", 98177697, "f22f52f980c33df0efa15932c2f3db6d9d3595ce6387eca938b8cfe23dc4c641"],
+    fl_embed_tokens_quantized:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/onnx/embed_tokens_quantized.onnx", 39390433, "6b2258db1c8ee9b160576ccde3cd3814d83a2edaed0dd1c6ca9ff3c38fa62214"],
+    fl_encoder_model_quantized:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/onnx/encoder_model_quantized.onnx", 43651493, "f4ad7a68f1fb875d3bcf735ea14a7021b7ba7e83baf7cf10289881b4ed6d9b85"],
+    fl_vision_encoder_quantized:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/onnx/vision_encoder_quantized.onnx", 93746540, "3b79d54f23f666f731549db23cb070c35a979ce19cbd9720e90e67a78dc9768c"],
+    fl_preprocessor_config:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/preprocessor_config.json", 2673, "c892857e34a7082284983a7717717d39c9bf7e574f1f41d80d4c918c97502efa"],
+    fl_tokenizer:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/tokenizer.json", 2297961, "d69dcdb2323e124ac4f800cb9863ddccea0d7bb11e16125e8df3bd60f2f8aeac"],
+    fl_tokenizer_config:["https://huggingface.co/onnx-community/Florence-2-base-ft/resolve/e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f/tokenizer_config.json", 197658, "d8e64607233cb53b619fb46664f6cad08176c26e0e8735b2d30d888364f19600"],
+
     ind:[fast+'ind.traineddata',1122661,'69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88'],
     eng:[fast+'eng.traineddata',4113088,'7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2'],
     tess:[tess+'.js',124752,'be3504705d7111d1d1f3f7f9dff326c26d334031ede36e31c4d3cf883027e982'],
@@ -32,10 +45,10 @@ const MintModels = (() => {
     ortLoader: [ort+'ort-wasm-simd-threaded.mjs',20856,'30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8'],
     ortWasm: [ort+'ort-wasm-simd-threaded.wasm',11210254,'71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4']
   }
-  const names = {ind:'OCR Indonesia',eng:'OCR Inggris',u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
+  const names = {general:'Real-ESRGAN General x4v3',restore:'Real-ESRGAN x4plus',ddcolor:'DDColor Tiny FP16',florence:'Florence-2 Base FT Q8',ind:'OCR Indonesia',eng:'OCR Inggris',u2:'U²-NetP',mod:'MODNet Q8',sr:'Swin2SR 2×',face:'BlazeFace',selfie:'Selfie Segmenter',vad:'Silero VAD',whisper:'Whisper Tiny Q8'}
   const cacheName='minttuck-vision-v1'
-  const parts=id=>id==='whisper'?['whisper','decoder','asr','config','tokenizer','tokenizer_config','generation_config','preprocessor_config']:[id]
-  const runtime=id=>['ind','eng'].includes(id)?['tess','tessWasm']:
+  const parts=id=>id==='florence'?["fl_config", "fl_generation_config", "fl_decoder_model_merged_quantized", "fl_embed_tokens_quantized", "fl_encoder_model_quantized", "fl_vision_encoder_quantized", "fl_preprocessor_config", "fl_tokenizer", "fl_tokenizer_config"]:id==='whisper'?['whisper','decoder','asr','config','tokenizer','tokenizer_config','generation_config','preprocessor_config']:[id]
+  const runtime=id=>id==='florence'?['asr','ort','ortLoader','ortWasm']:['ind','eng'].includes(id)?['tess','tessWasm']:
     ['face','selfie'].includes(id)?['vision','loader','visionWasm']:['ort','ortLoader','ortWasm']
   const keys=id=>[...parts(id),...(id==='whisper'?['vad']:[]),...runtime(id)]
   const path=k=>location.origin+'/ai/cache/'+assets[k][2]
@@ -44,7 +57,7 @@ const MintModels = (() => {
   async function storage(){try{return await caches.open(cacheName)}catch{return null}}
   async function info(){
     const cache=await storage(), saved=new Set((await cache?.keys().catch(()=>[])||[]).map(r=>r.url))
-    const has=k=>saved.has(path(k))
+    const has=k=>k==='florence'?parts(k).every(x=>saved.has(path(x))):saved.has(path(k))
     return {enabled:!!cache,has,missing:ks=>size(ks.filter(k=>!has(k))),needed:id=>size(keys(id).filter(k=>!has(k))),used:size(Object.keys(assets).filter(has))}
   }
   async function remove(id){
@@ -74,7 +87,7 @@ const MintModels = (() => {
         const timeout=new AbortController()
         const stop=()=>timeout.abort()
         signal?.addEventListener('abort',stop,{once:true})
-        const timer=setTimeout(stop,120000)
+        const timer=setTimeout(stop,len>30e6?420000:120000)
         try{
           if(signal?.aborted)throw Error()
           const res=await fetch(url,{credentials:'omit',signal:timeout.signal,referrerPolicy:'no-referrer'})
