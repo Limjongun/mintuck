@@ -158,3 +158,30 @@ dialog.advDialog{width:min(920px,95vw)}
 .advWorkspace [hidden]{display:none!important}
 @media(min-width:731px){.advSource{align-self:start;position:sticky;top:0}}
 
+/* DeepSeek vector generator */
+.gen #genInputs,.genPair label,.genNote{display:grid;gap:8px}
+.genPair,#genFiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.genLine{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:28px}
+.genLine button,#genClear{font-weight:700;color:#5a3dbb;background:#ebe7ff;border-radius:12px;padding:6px 11px;font-size:.82rem}
+.genLine button:hover,#genClear:hover{background:#dcd6ff}
+.genStage{display:grid;place-items:center;border-radius:20px;overflow:hidden;background:repeating-conic-gradient(#e6e5f0 0 25%,#f3f2fa 0 50%) 0 0/22px 22px}
+.genStage img{width:100%;height:clamp(235px,44vh,450px);object-fit:contain;display:block}
+.genStage:has(img[alt="Ilustrasi contoh"]),.genStage:has(img[alt="Contoh gaya"]){background:#ece9ff}
+#genThumb{width:50px;height:50px;object-fit:contain;border-radius:9px}
+.gen .advPick{margin-top:6px}
+.gen .advPick small{float:none;display:block;font-size:.76rem;font-weight:500}
+.genNote{padding:13px 15px;border-radius:16px;background:#eeebff;color:#372870;font-size:.86rem;gap:5px}
+.gen :is(select,textarea){width:100%;margin:0;border-radius:12px;line-height:1.35;background:white;color:#1c192b}
+.gen #genRun,#genFiles>*,#genLogin,#genCancel{text-align:center;font-weight:750;padding:14px 8px;background:#ceff36;border-radius:25px;color:#161627;text-decoration:none;font-size:.94rem}
+.gen #genRun:disabled{background:#e7e6ed;color:#625f73;cursor:default}
+#genFiles>*,#genLogin{background:#272043;color:white}
+#genFiles button,#genCancel{background:#e6dfff;color:#362564}
+#genStatus{font-size:.87rem;color:#654096;line-height:1.4}
+#genStatus:empty{display:none}
+@media(max-width:730px){
+ .genStage img{height:clamp(136px,24vh,230px)}
+ .gen.advWorkspace{gap:18px}
+ .gen .advPick{padding:10px}
+ .gen .advOptions .genPair select{padding:10px 5px}
+ .genLine{flex-wrap:wrap}
+}

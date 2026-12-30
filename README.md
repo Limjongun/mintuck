@@ -4,12 +4,34 @@ Navigasi utama membagi etalase menjadi empat segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 49 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
-- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat delapan alat gambar dengan perbandingan hasil, ekspor, dan analisis DeepSeek opsional untuk admin.
+- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat tujuh generator vektor DeepSeek khusus uji admin dan delapan alat gambar dengan perbandingan hasil, ekspor, dan analisis DeepSeek opsional untuk admin.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
 
 ## Advance AI
+
+### Generator vektor DeepSeek
+
+Buka [Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator) sebagai admin. Gunakan prompt, gambar referensi, atau keduanya. Tombol **Isi contoh** mengisi teks. Gambar pada kartu hanya ilustrasi. Saat **Buat desain** ditekan, browser mengirim pengaturan dan masukan ke OpenCode Go melalui Worker. Tidak ada pemotongan kredit MintTuck. Pemakaian Go mengikuti kuota akun.
+
+| Alat | Kegunaan |
+| --- | --- |
+| [AI Jersey Pattern Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/jersey-pattern) | Satu lembar pola kain. **Ulang 3 × 3** membantu memeriksa sambungan sebelum mencetak. |
+| [AI Logo Redraw](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/logo-redraw) | Gambar ulang bentuk dan tulisan merek. |
+| [AI Vectorizer](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/vectorizer) | Interpretasi objek dalam bidang warna dan kurva. |
+| [AI Typography Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/typography) | Komposisi huruf dengan teks SVG. |
+| [AI Sticker Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/sticker) | Stiker dengan kontur putih. |
+| [AI Banner Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/banner) | Judul, pesan promosi, dan ilustrasi banner. |
+| [AI DTF Design Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/dtf-design) | Grafis sablon dengan tepi solid dan opsi transparansi. |
+
+- `dist/advance/design.mjs` menerima JPG, PNG, dan WebP hingga 12 MB dan 40 MP. Browser menggambar salinan JPEG hingga 768 px dengan latar putih. Hanya salinan ini yang dikirim bila pengguna memilih referensi. File asli dan nama file tidak ikut dikirim.
+- `POST /api/advance/design` memeriksa sesi admin, origin, ukuran, dan parameter. Ketiga endpoint Advance AI berbagi batas 5 permintaan per menit per pengguna. Durasi maksimum panggilan model untuk desain adalah 90 detik. Tidak ada penyimpanan ke D1 atau Google Drive oleh generator.
+- DeepSeek menghasilkan geometri, warna, dan tulisan SVG sebagai JSON. `worker/svg.mjs` memvalidasi bentuk dan atribut yang diizinkan, mengamankan teks, dan menyusun XML. Hasil ditampilkan sebagai gambar melalui URL blob. PNG 2× dibuat dari SVG asli, termasuk ketika pratinjau 3 × 3 aktif. Unduh sebelum mengubah masukan atau menutup panel.
+- Rasio kanvas ditentukan aplikasi. Kesesuaian kontur, sambungan pola, jumlah warna, ejaan, dan transparansi mengikuti hasil model dan perlu diperiksa sebelum produksi. Font teks dapat berbeda antarperangkat.
+
+### Delapan alat gambar
+
 
 Jalankan dari [studio](https://minttuck.ekoalem55.workers.dev/#advance-ai) dengan contoh atau JPG, PNG, WebP hingga 20 MB dan 50 MP. Pilih pengaturan, tekan tombol proses, geser pembanding dan unduh hasil. Pratinjau pembanding dibatasi 1.536 px, unduhan mengikuti ukuran target. Hasil raster dibatasi 16 MP dan 8.192 px per sisi. Ganti gambar atau pengaturan untuk membatalkan pekerjaan aktif dan menghapus hasil dari dialog.
 
@@ -31,7 +53,7 @@ Jalankan dari [studio](https://minttuck.ekoalem55.workers.dev/#advance-ai) denga
 - **Opsi instruksi teks** tetap menyediakan salinan manual dan `POST /api/advance/prompt` untuk teks saja. Catatan memandu analisis opsional dan instruksi teks. Render mengikuti parameter yang didukung. Kedua endpoint memeriksa sesi admin dan origin, berbagi batas 5 permintaan per menit per admin per lokasi Cloudflare, dan memakai UUID terpisah dari sesi login. Worker tidak menyimpan gambar di D1.
 - `worker/advance.mjs` hanya mengakses `deepseek-v4.1-flash` melalui `https://opencode.ai/inference/go/openai/v1/chat/completions` dengan secret `OPENCODE_API_KEY`. Penggunaan saldo tambahan mengikuti pengaturan **Use balance** di OpenCode. Periksa ketentuan penyedia sebelum membuka API bagi publik. MintTuck tidak memotong kredit untuk alur ini.
 
-Jalankan `npm run build`, `node --test tests/advance.mjs`, `node tests/advance.cjs`, lalu `node tests/advance-images.cjs`. Dua tes terakhir menggunakan Playwright dan Chromium (`CHROMIUM_PATH` bila perlu). Tes unduhan memakai mesin gambar asli dengan tiruan API analisis. Gunakan `ART_MODELS` untuk direktori aset lokal sesuai nama di manifest, atau biarkan tes mengambil model dari CDN.
+Jalankan `npm run build`, `node --test tests/advance.mjs`, `node tests/advance.cjs`, `node tests/design.cjs`, lalu `node tests/advance-images.cjs`. Tiga tes terakhir menggunakan Playwright dan Chromium (`CHROMIUM_PATH` bila perlu). Tes unduhan memakai mesin gambar asli dengan tiruan API analisis. Gunakan `ART_MODELS` untuk direktori aset lokal sesuai nama di manifest, atau biarkan tes mengambil model dari CDN.
 
 
 ## Dashboard dan pengiriman Google Drive

@@ -1,3 +1,4 @@
+import {designRequest,renderDesign} from './svg.mjs'
 const model='deepseek-v4.1-flash'
 const endpoint='https://opencode.ai/inference/go/openai/v1/chat/completions'
 const tools=new Set(['image-upscale','image-restoration','dtf-enhance','product-studio','logo-rebuild','image-extend','background-replace','portrait-retouch'])
@@ -15,7 +16,8 @@ export async function advance(req,env,user,send=fetch){
  const session=req.headers.get('X-Advance-Session')??crypto.randomUUID()
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(session))return fail(400,'session')
  const vision=new URL(req.url).pathname==='/api/advance/analyze'
- const max=vision?196608:6144
+ const designing=new URL(req.url).pathname==='/api/advance/design'
+ const max=designing?620000:vision?196608:6144
  if(Number(req.headers.get('Content-Length'))>max)return fail(413,'size')
  let input
  try{
@@ -30,25 +32,32 @@ export async function advance(req,env,user,send=fetch){
   }
   input=JSON.parse(text+decoder.decode())
  }catch{return fail(400,'input')}
- if(!tools.has(input?.tool)||Object.keys(input).length!==(vision?3:2)||typeof input.brief!=='string'||
-    !input.brief.trim()||input.brief.length>1400||/data:image\/|;base64,/i.test(input.brief))return fail(400,'input')
+ const design=designing?designRequest(input):null
+ if(designing&&!design)return fail(400,'input')
+ if(designing&&input.image!==undefined&&!thumbnail(input.image,768))return fail(400,'thumbnail')
+ if(!designing&&(!tools.has(input?.tool)||Object.keys(input).length!==(vision?3:2)||typeof input.brief!=='string'||
+    !input.brief.trim()||input.brief.length>1400||/data:image\/|;base64,/i.test(input.brief)))return fail(400,'input')
  if(vision&&!thumbnail(input.image))return fail(400,'thumbnail')
- const text=input.tool+'\n'+input.brief
- const content=vision?[{type:'text',text},{type:'image_url',image_url:{url:input.image}}]:text
+ const text=design?.text??input.tool+'\n'+input.brief
+ const content=vision||design&&input.image?[{type:'text',text},{type:'image_url',image_url:{url:input.image}}]:text
  const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),25000)
+ const timer=setTimeout(()=>controller.abort(),design?90000:25000)
  try{
   // This Workers compatibility date requires manual redirects. Reject all 3xx below.
   const resp=await send(endpoint,{method:'POST',redirect:'manual',signal:controller.signal,
    headers:{'User-Agent':'MintTuck-Advance-AI/1.0','x-opencode-session':session,Authorization:'Bearer '+env.OPENCODE_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({model,stream:false,max_tokens:600,thinking:{type:'disabled'},
-    messages:[{role:'system',content:vision?analyze:system},{role:'user',content}]})})
+   body:JSON.stringify({model,stream:false,max_tokens:design?5200:600,thinking:{type:'disabled'},
+    messages:[{role:'system',content:design?design.system:vision?analyze:system},{role:'user',content}]})})
   if(resp.status===429)return fail(429,'quota')
   if(resp.status===401||resp.status===403)return fail(503,'configuration')
   if(!resp.ok)return fail(502,'provider')
   const choice=(await resp.json()).choices?.[0]
   const prompt=choice?.message?.content
-  if(choice?.finish_reason==='length'||typeof prompt!=='string'||!prompt.trim()||prompt.length>3000||prompt.includes(env.OPENCODE_API_KEY))return fail(502,'output')
+  if(choice?.finish_reason==='length'||typeof prompt!=='string'||!prompt.trim()||prompt.length>(design?40000:3000)||prompt.includes(env.OPENCODE_API_KEY))return fail(502,'output')
+  if(design){
+   const svg=renderDesign(prompt,design)
+   return svg?reply({svg,model}):fail(502,'output')
+  }
   if(vision){
    const plan=parsePlan(prompt)
    return plan?reply({plan,model}):fail(502,'output')
@@ -74,9 +83,9 @@ function parsePlan(text){
  }catch{return}
 }
 // Accept only small JPEG frames, never an arbitrary URL.
-function thumbnail(url){
+function thumbnail(url,limit=384){
  const prefix='data:image/jpeg;base64,'
- if(typeof url!=='string'||!url.startsWith(prefix)||url.length>180000)return false
+ if(typeof url!=='string'||!url.startsWith(prefix)||url.length>(limit===384?180000:600000))return false
  try{
   const s=atob(url.slice(prefix.length)),byte=i=>s.charCodeAt(i),u16=i=>byte(i)*256+byte(i+1)
   if(u16(0)!==0xffd8||u16(s.length-2)!==0xffd9)return false
@@ -84,7 +93,7 @@ function thumbnail(url){
    if(byte(i)!==255)return false
    const type=byte(i+1),len=u16(i+2)
    if(len<2||i+2+len>s.length)return false
-   if(type===192||type===194)return len>=11&&u16(i+5)>0&&u16(i+5)<=384&&u16(i+7)>0&&u16(i+7)<=384
+   if(type===192||type===194)return len>=11&&u16(i+5)>0&&u16(i+5)<=limit&&u16(i+7)>0&&u16(i+7)<=limit
    if(type===218)return false
    i+=2+len
   }

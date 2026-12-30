@@ -23,7 +23,7 @@ export function networkLimit(req,path,env){
 export function userLimit(req,path,env,user){
  if(!user)return null
  const key=user.id
- if((path==='/api/advance/prompt'||path==='/api/advance/analyze')&&req.method==='POST')return check(env,'ADVANCE_LIMIT',key,true)
+ if((path==='/api/advance/prompt'||path==='/api/advance/analyze'||path==='/api/advance/design')&&req.method==='POST')return check(env,'ADVANCE_LIMIT',key,true)
  if(path==='/api/admin/sync'&&req.method==='POST')return check(env,'SYNC_LIMIT',key,true)
  if(path==='/api/billing/checkout'||path==='/api/billing/resume')return check(env,'PAYMENT_LIMIT',key,true)
  if(path.startsWith('/api/download/'))return check(env,'FILE_LIMIT',key,true)

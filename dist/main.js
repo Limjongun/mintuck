@@ -106,7 +106,7 @@ function routeCatalog(){
  shelf=digital&&kind?digitalProducts.find(p=>shelfPath(p)===location.hash)||null:null
  printSelect.hidden=!!shelf||category!==printCategory
  printSelect.value=!printSelect.hidden&&printSections.some(c=>slug(c)===kind)?kind:''
- shown=history.state?.shown||12
+ shown=history.state?.shown||(advanceMode?Advance.items.length:12)
  $('#shop').classList.toggle('browse',browsing)
  $('#shop').classList.toggle('digital',digital)
  $('#shop').classList.toggle('ai-mode',aiMode)
@@ -121,7 +121,7 @@ function routeCatalog(){
  $('.search span').textContent=advanceMode?'Cari Advance AI...':aiMode?'Cari AI Tools...':digital?'Cari produk...':'Cari tools...'
  $('.search').setAttribute('aria-label',advanceMode?'Cari Advance AI':aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools')
  $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':advanceMode?'Advance <span>AI</span>':aiMode?'AI <span>Tools</span>':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
- $('#catalogIntro').textContent=!browsing?'':advanceMode?'Perbesar foto, siapkan desain sablon, dan tata visual produk.':aiMode?MiniAI.items.length+' alat gratis untuk foto, TTD, OCR, audio, dan desain.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'134 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('#catalogIntro').textContent=!browsing?'':advanceMode?'7 generator vektor DeepSeek dan 8 alat untuk foto, cetak, dan produk.':aiMode?MiniAI.items.length+' alat gratis untuk foto, TTD, OCR, audio, dan desain.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'134 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
  shelfHeader(shelf)
  $('#bundle').hidden=digital||aiMode||advanceMode
  render()
@@ -209,7 +209,7 @@ function detail(p){
  (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
 }
 function search(){
- show(advanceMode?'Cari Advance AI':aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(advanceMode?'Cari DTF, upscale, restorasi...':aiMode?'Cari TTD, OCR, subtitle...':digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ show(advanceMode?'Cari Advance AI':aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(advanceMode?'Cari jersey, logo, DTF, upscale...':aiMode?'Cari TTD, OCR, subtitle...':digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
  const q=$('#query'),hits=$('#hits')
  q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/\bdesign\b/g,'desain').replace(/\bkaus\b/g,'kaos').replace(/&/g,' dan ')
  const code=q.value.trim().toUpperCase()
@@ -294,7 +294,7 @@ function act(action){
  notify(was?'Dihapus dari koleksi':'Disimpan di koleksi');break}
  case 'search':search();break
  case 'account':if(googleUser||demoActive())account();else location.hash='login';break
- case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. Pilih jenis produk untuk melihat kartu demo dan mencoba keranjang. Contoh SVG gratis tersedia terpisah di bagian atas daftar tertentu.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Tools dan AI Tools memproses file di browser. Advance AI mengolah gambar di perangkat. Admin bisa memilih untuk mengirim pratinjau kecil dan catatan ke DeepSeek melalui OpenCode Go. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Kartu demo dan alat memakai simulasi. Bayar produk yang terbit melalui Paymenku atau kredit. Setelah pembayaran terverifikasi, buka Koleksi saya untuk mengunduh file.</p>'+button('Cari produk','search'));break
+ case 'help':show('Bantuan','<h3>Apa yang ada di Produk Digital?</h3><p>Jelajahi jenis produk, lihat contoh isi, dan simpan ke koleksi. Pilih jenis produk untuk melihat kartu demo dan mencoba keranjang. Contoh SVG gratis tersedia terpisah di bagian atas daftar tertentu.</p><h3>Bagaimana cara memakai alat?</h3><p>Pilih produk atau gunakan pintasan gratis. Hasilnya dapat langsung diunduh dari ruang kerja.</p><h3>Di mana file saya?</h3><p>Tools dan AI Tools memproses file di browser. Generator Advance AI mengirim deskripsi dan referensi pilihan ke DeepSeek melalui OpenCode Go saat admin menekan Buat desain. Delapan alat foto dan cetak memproses gambar di perangkat. Admin bisa memilih untuk mengirim pratinjau kecil dan catatan ke DeepSeek melalui OpenCode Go. Unduh hasil sebelum menutup alat. Riwayat hanya menyimpan nama produk.</p><h3>Apakah saya perlu membayar?</h3><p>Kartu demo dan alat memakai simulasi. Bayar produk yang terbit melalui Paymenku atau kredit. Setelah pembayaran terverifikasi, buka Koleksi saya untuk mengunduh file.</p>'+button('Cari produk','search'));break
  case 'recent':show('Terakhir dipakai',list(state.recent.map(get).filter(Boolean),'','Buka alat untuk mulai membuat riwayat.')+(state.recent.length?button('Hapus riwayat alat','clear','alt'):button('Cari produk','search')));break
  case 'clear':state.recent=[];save();act('recent');break
  case 'pack':detail(pack);break

@@ -84,3 +84,55 @@ test('Analysis forwards one JPEG, clamps numeric settings and drops extra fields
   assert.equal((await call({route,body,output})).status,502)
  }
 })
+
+const design={tool:'jersey-pattern',style:'Racing',ratio:'3:2',colors:5,transparent:true,prompt:'Motif bintang'}
+const artwork=JSON.stringify({elements:[{tag:'path',d:'M0 0L100 30L10 80Z',fill:'#dfff66'},{tag:'text',x:5,y:10,text:'<toko> & Jaya'}]})
+test('Generator validates admin, origin, limits, settings and optional JPEG before model access',async()=>{
+ for(const [over,expected] of [[{role:null},401],[{role:'user'},403],[{source:'https://invalid.test'},403],[{allowed:false},429],[{method:'GET'},405],
+ ...[{image:frame(769,1)},{image:'https://example.org/x'},{image:''},{prompt:'   '},{prompt:'x'.repeat(1201)},{tool:'image-upscale'},{colors:-2},{style:'unknown'},{ratio:'auto'},{transparent:null},{extra:1}].map(change=>[{body:{...design,...change}},400]),
+ [{body:{...design,image:'x'.repeat(625000)}},413]]){
+  const r=await call({route:'design',body:design,...over})
+  assert.equal(r.status,expected)
+  assert.equal(r.received,undefined)
+ }
+})
+test('DeepSeek generates geometry from prompt, image and both for every generator',async()=>{
+ for(const tool of ['logo-redraw','vectorizer','typography','jersey-pattern','sticker','banner','dtf-design']){
+  for(const settings of [{},{image:frame(768,600),prompt:''},{image:frame(300,300)}]){
+   const body={...design,tool,...settings}
+   const {received,status,data}=await call({route:'design',body,output:artwork})
+   assert.equal(status,200)
+   assert.equal(data.model,'deepseek-v4.1-flash')
+   assert.match(data.svg,/viewBox="0 0 1200 800"/)
+   assert.match(data.svg,/&lt;toko&gt; &amp; Jaya/)
+   assert.match(data.svg,/<path d="M0 0L100 30L10 80Z"/)
+   const {messages,model}=JSON.parse(received.opts.body)
+   assert.equal(model,data.model)
+   assert.match(messages[0].content,/1200 × 800/)
+   const item=messages[1].content
+   if(body.image)assert.equal(item[1].image_url.url,body.image)
+   else assert.equal(typeof item,'string')
+   if(body.prompt)assert.ok(JSON.stringify(item).includes(body.prompt))
+  }
+ }
+})
+test('Design output rejects markup, links, active content, invalid shapes and provider failures',async()=>{
+ const path={tag:'path',d:'M0 0L10 10'}
+ for(const output of ['<svg></svg>','{}','{"elements":[]}',...[
+  {tag:'script'},{tag:'foreignObject'},{tag:'image',href:'https://invalid.test'},{tag:'__proto__'},
+  {...path,onclick:'x'},{...path,style:'fill:red'},{...path,fill:'url(https://invalid.test)'},{...path,d:'M0 0L10 10" onload="x'},
+  {...path,transform:'translate(1) url(x)'},{tag:'rect',width:10,height:'10px'},{tag:'text',text:'\u0000'}
+ ].map(el=>JSON.stringify({elements:[el]}))]){
+  const r=await call({route:'design',body:design,output})
+  assert.equal(r.status,502)
+  assert.equal(r.data.error,'output')
+ }
+ assert.equal((await call({route:'design',body:design,provider:429})).status,429)
+})
+
+test('Common model SVG property variants become canonical attributes, duplicate names rejected',async()=>{
+ const shape={tag:'circle',r:20,stroke:'#111',strokeWidth:4,fill:'none'}
+ const request=el=>call({route:'design',body:design,output:JSON.stringify({elements:[el]})})
+ assert.match((await request(shape)).data.svg,/stroke-width="4"/)
+ assert.equal((await request({...shape,'stroke-width':5})).status,502)
+})

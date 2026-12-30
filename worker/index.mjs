@@ -146,7 +146,7 @@ export function makeWorker(keys=googleKeys,send=fetch){
           .bind(await hash(token),now()).first() : null
         const restricted=await userLimit(req,path,env,user)
         if(restricted)return restricted
-        if(path==='/api/advance/prompt'||path==='/api/advance/analyze')return await advance(req,env,user,send)
+        if(path==='/api/advance/prompt'||path==='/api/advance/analyze'||path==='/api/advance/design')return await advance(req,env,user,send)
         if(path==='/api/admin/alerts'&&req.method==='GET')return await alerts(env,user)
         if(path==='/api/billing'||path.startsWith('/api/billing/'))return await finish(billing(req,env,user,send))
         if(/^\/api\/(?:notifications|profile|favorites|tickets|downloads|invoice\/[^/]+|admin\/(?:report|sync|customers|downloads|tickets))$/.test(path))return await operations(req,env,user,send)

@@ -17,7 +17,9 @@ function setUser(user){
  googleUser=user
  if(user)session(false)
  if(changed){
-  if(modal.open)modal.close()
+  const opening=modal.open&&user?.role==='admin'&&document.querySelector('#advanceStudio')?.dataset.generator
+  if(opening)Advance.open(get(opening))
+  else if(modal.open)modal.close()
   state=loadState()
   if(user)loadFavorites()
   if(user&&state.bag.some(id=>String(id).startsWith('real-'))){

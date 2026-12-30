@@ -41,7 +41,7 @@ async function run(){
     }
     await p.goto(origin+'/#advance-ai')
     await p.waitForSelector('.advTile')
-    assert.equal(await p.locator('.advTile').count(),8)
+    assert.equal(await p.locator('.advTile').count(),15)
     assert.equal(await p.isVisible('#aiBar'),false)
     assert.equal(await p.isVisible('#bundle'),false)
     assert.equal(await p.isVisible('#advanceBar'),true)
