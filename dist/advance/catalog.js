@@ -27,7 +27,7 @@ const Advance=(()=>{
   let dispose
   cleanup=()=>{dispose?.();modal.classList.remove('advDialog')}
   modal.classList.add('advDialog')
-  import('./studio.mjs?v=3').then(({mount})=>{
+  import('./studio.mjs?v=4').then(({mount})=>{
    if(host.isConnected&&modal.open)dispose=mount(host,p,googleUser?.role==='admin')
   }).catch(()=>{host.textContent='Pratinjau belum termuat. Periksa koneksi dan buka kembali.'})
  }

@@ -42,7 +42,7 @@ test('Advance AI uses only the fixed OpenCode Go model and sends text without ac
  assert.equal(status,200)
  assert.equal(url,'https://opencode.ai/inference/go/openai/v1/chat/completions')
  assert.equal(opts.headers.Authorization,'Bearer '+secret)
- assert.equal(opts.redirect,'error')
+ assert.equal(opts.redirect,'manual')
  assert.equal(JSON.parse(opts.body).model,'deepseek-v4.1-flash')
  assert.ok(!opts.body.includes(secret)&&!opts.body.includes('fixture'))
  assert.equal(data.prompt,'Rapikan tepi.')

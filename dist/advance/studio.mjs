@@ -22,11 +22,11 @@ export function mount(root,p,admin=false){
    ${select('advFormat','Format target',formats)}
    <label>Instruksi tambahan <small>Opsional</small><textarea id="advNotes" maxlength="500" rows="2" placeholder="${p.hint}"></textarea></label>
    <div class="advTarget"><small>Target keluaran</small><b id="advSize"></b></div>
-   <button class="action green" type="submit">${icon('Copy')} Salin instruksi</button>
+   <button class="action green" type="submit">${icon('Copy')} Salin instruksi manual</button>
    <div id="advFeedback" role="status"></div>
    ${admin?`<section class="advGenerate">
     <strong>${icon('WandSparkles')} DeepSeek V4.1 Flash 1214</strong>
-    <small id="advDisclosure">OpenCode Go · Uji admin. Hanya pengaturan, dimensi, dan catatan yang dikirim ke OpenCode Go saat kamu menekan tombol ini. Gambar tetap di perangkat.</small>
+    <small id="advDisclosure">Uji admin · DeepSeek menyusun teks instruksi dari pengaturan, ukuran, dan catatan yang dikirim ke OpenCode Go. Gambar tetap di perangkat dan belum diubah.</small>
     <button type="button" id="advGenerate" aria-describedby="advDisclosure">Susun instruksi AI</button>
     <div id="advStatus" role="status"></div>
     <div id="advResult" hidden>
@@ -136,6 +136,7 @@ export function mount(root,p,admin=false){
   generate.onclick=async ()=>{
    if(pending||!form.reportValidity())return
    invalidate()
+   msg.replaceChildren()
    const request=new AbortController()
    pending=request
    generate.disabled=true
@@ -151,12 +152,15 @@ export function mount(root,p,admin=false){
       res.status===429?'Terlalu banyak permintaan. Coba lagi satu menit lagi.':
       [401,403].includes(res.status)?'Masuk kembali dengan akun admin untuk melanjutkan.':
       data.error==='configuration'?'Periksa kunci API, langganan Go, dan akses model di OpenCode.':
-      'Instruksi AI belum tersedia. Coba lagi nanti atau salin instruksi manual.'
+      data.error==='timeout'?'OpenCode Go belum merespons dalam 25 detik. Coba lagi.':
+      data.error==='output'?'Jawaban AI kosong atau terpotong. Persingkat catatan lalu coba lagi.':
+      res.status===400?'Periksa pengaturan gambar dan catatan lalu coba lagi.':
+      'Gagal meminta instruksi ke OpenCode Go (HTTP '+res.status+'). Coba lagi nanti atau salin instruksi manual.'
      return
     }
     if(!data.prompt)throw Error()
     $('#advPrompt').value=data.prompt
-    status.textContent='Instruksi siap disalin.'
+    status.textContent='Teks instruksi siap disalin. Gambar belum diproses.'
     result.hidden=false
     result.scrollIntoView({block:'nearest'})
    }catch{

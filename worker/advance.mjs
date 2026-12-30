@@ -34,7 +34,8 @@ export async function advance(req,env,user,send=fetch){
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),25000)
  try{
-  const resp=await send(endpoint,{method:'POST',redirect:'error',signal:controller.signal,
+  // This Workers compatibility date requires manual redirects. Reject all 3xx below.
+  const resp=await send(endpoint,{method:'POST',redirect:'manual',signal:controller.signal,
    headers:{'User-Agent':'MintTuck-Advance-AI/1.0','x-opencode-session':session,Authorization:'Bearer '+env.OPENCODE_API_KEY,'Content-Type':'application/json'},
    body:JSON.stringify({model,stream:false,max_tokens:600,thinking:{type:'disabled'},
     messages:[{role:'system',content:system},{role:'user',content:input.tool+'\n'+input.brief}]})})

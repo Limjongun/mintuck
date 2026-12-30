@@ -11,9 +11,19 @@ test('Google callback, session and logout on workerd', async()=>{
   const conf=JSON.parse(readFileSync('wrangler.jsonc'))
   const origin='https://minttuck.test'
   let params
+  const aiCalls=[]
   const options={name:'test',modules:true,compatibilityDate:conf.compatibility_date,script:buildSync({entryPoints:['worker/index.mjs'],bundle:true,format:'esm',write:false}).outputFiles[0].text,
-    bindings:{APP_ORIGIN:origin,GOOGLE_CLIENT_ID:'mock-id',GOOGLE_CLIENT_SECRET:'test-only'},d1Databases:['DB'],
+    bindings:{APP_ORIGIN:origin,OPENCODE_API_KEY:'unit-test-token',GOOGLE_CLIENT_ID:'mock-id',GOOGLE_CLIENT_SECRET:'test-only'},d1Databases:['DB'],
     outboundService:async req=>{
+      if(req.url.startsWith('https://opencode.ai/')){
+        aiCalls.push(req.url)
+        const body=await req.json()
+        assert.equal(body.model,'deepseek-v4.1-flash')
+        assert.equal(req.headers.get('authorization'),'Bearer unit-test-token')
+        assert.ok(req.headers.has('x-opencode-session'))
+        if(aiCalls.length===2)return new MFResponse(null,{status:307,headers:{Location:'https://opencode.ai/unexpected'}})
+        return MFResponse.json({choices:[{message:{content:'Pulihkan foto asli.'},finish_reason:'stop'}]})
+      }
       if(req.url==='https://oauth2.googleapis.com/token'){
         const data=new URLSearchParams(await req.text())
         assert.equal(data.get('client_secret'),'test-only')
@@ -62,6 +72,13 @@ test('Google callback, session and logout on workerd', async()=>{
   const admin='__Host-mt_session=local-admin'
   await db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?,?)').bind('worker-test','2','owner@example.org','Admin',1,1,'admin').run()
   await db.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(require('crypto').createHash('sha256').update('local-admin').digest('base64url'),'worker-test',9999999999).run()
+  // Exercise native workerd fetch semantics, including rejection of provider redirects.
+  const prompt=()=>send('advance/prompt',admin,'POST',{tool:'image-restoration',brief:'Foto 619 × 305 px'})
+  const generated=await prompt()
+  assert.equal(generated.status,200)
+  assert.equal((await generated.json()).prompt,'Pulihkan foto asli.')
+  assert.equal((await prompt()).status,502)
+  assert.deepEqual(aiCalls,Array(2).fill('https://opencode.ai/inference/go/openai/v1/chat/completions'))
   const change=(table,body,method='POST')=>send('admin/'+table,admin,method,body)
   assert.equal((await send('admin/categories',admin,'POST',{name:'X',position:1},'https://other.test')).status,403)
   const {id:cat}=await (await change('categories',{name:'Test',position:55})).json()

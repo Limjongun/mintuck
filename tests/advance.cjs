@@ -144,6 +144,7 @@ async function run(){
     assert.match(params.brief,/90 × 70/)
     await p.click('#advGenerate')
     await p.waitForSelector('#advPrompt')
+    assert.match(await p.innerText('#advStatus'),/Gambar belum diproses/)
     await p.click('#advCopyAI')
     await p.waitForFunction(()=>document.querySelector('#advStatus').textContent.includes('tersalin'))
     assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),'Rapikan tepi putih.')
