@@ -241,7 +241,7 @@ export function manage(root){
     const info=await M.info()
     if(dead)return
     root.innerHTML='<p><b>'+M.mb(info.used)+'</b> tersimpan di browser ini, termasuk mesin pemroses bersama.</p>'+
-    Object.entries(M.names).map(([id,name])=>'<div class="ai-model"><div><b>'+name+'</b><small>'+M.mb(M.size([id]))+' · '+(info.needed(id)?'Unduh '+M.mb(info.needed(id)):'Siap digunakan')+'</small></div>'+
+    Object.entries(M.names).map(([id,name])=>'<div class="ai-model"><div><b>'+name+'</b><small>'+M.mb(M.size(M.parts(id)))+' · '+(info.needed(id)?'Unduh '+M.mb(info.needed(id)):'Siap digunakan')+'</small></div>'+
     (info.needed(id)?'<button data-get="'+id+'">Unduh</button>':'')+(info.has(id)?'<button data-clear="'+id+'">Hapus</button>':'')+'</div>').join('')+
     '<div role="status">'+(info.enabled?msg:'Cache tidak tersedia. Model hanya bisa dipakai sementara.')+'</div>'+
     '<small>Model diambil dari Hugging Face atau Google dan mesin pemroses dari jsDelivr. Browser dapat menghapus cache saat ruang menipis.</small>'+

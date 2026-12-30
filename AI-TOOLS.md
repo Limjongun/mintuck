@@ -1,8 +1,33 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Dua puluh alat berbagi lima model. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Gambar pilihan pengguna tidak dikirim ke API. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 20 alat gambar dan 15 alat audio yang berbagi tujuh model. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+
+## Audio
+
+Buka [AI Tools → Audio](https://minttuck.ekoalem55.workers.dev/#ai-tools/audio). Pilih berkas atau rekam suara. Mikrofon hanya diminta setelah tombol rekam ditekan. Model dan runtime diunduh saat diperlukan. Tersedia bahasa Indonesia, Inggris, Melayu, Jepang, Mandarin, dan Korea. Unduh hasil sebelum menutup editor, karena draf tidak disimpan di akun.
+
+| Alat | Cara kerja | Keluaran utama |
+|---|---|---|
+| Deteksi ucapan, durasi bicara | Menandai bagian yang mengandung ucapan dan menghitung proporsi waktunya | CSV |
+| Hapus jeda, potong podcast, rekam suara aktif | Menggabungkan bagian yang berdekatan, memberi sedikit ruang di tepi potongan dan memudarkan sambungan. Jeda minimum dapat diubah sambil mendengarkan hasilnya | WAV PCM 16 bit, 44,1 kHz |
+| Bab audio | Mengusulkan batas bab berdasarkan jeda panjang. Pengguna mengisi judul bab | TXT |
+| Transkripsi audio dan video | Mengubah ucapan menjadi teks yang bisa disunting, dengan waktu pada mode video | TXT |
+| Buat subtitle, teks sinkron | Menyunting waktu dan teks, memecah dan menghapus baris, memeriksa tumpang tindih sebelum ekspor | SRT, VTT, LRC |
+| Catatan suara, catatan kuliah, transkrip rapat | Transkrip dengan kolom judul, topik, keputusan, atau tindak lanjut yang diisi pengguna | Markdown |
+| Transkrip wawancara | Pengguna membagi segmen dan memberi nama pembicara sendiri | TXT |
+| Tempo bicara | Menghitung kata per menit terhadap durasi total dan waktu aktif, termasuk setelah koreksi teks | CSV |
+
+Silero mendeteksi ucapan pada 16 kHz mono dalam bingkai 32 ms. Whisper Tiny Q8 bekerja per potongan hingga 28 detik. Model ini dapat keliru pada nama, angka, logat, rekaman berisik atau pembicara yang saling menyela. Periksa kembali teks dan batas waktu. Alat pemotong dapat menghilangkan musik atau bunyi lain tanpa ucapan. Dengarkan pratinjau dan simpan berkas asli.
+
+Batas input 50 MB, mono atau stereo, minimal 0,25 detik dan maksimal 10 menit untuk analisis atau 5 menit untuk keluaran WAV. Dukungan MP3, WAV, M4A, WebM dan MP4 bergantung pada dekoder Web Audio browser. Coba WAV jika trek video gagal dibaca. Berkas berdurasi panjang memerlukan lebih banyak RAM dan waktu CPU. Untuk perangkat terbatas mulailah dari cuplikan pendek.
+
+Unduhan pertama termasuk mesin ONNX sekitar 13,52 MB untuk Silero saja atau 57,60 MB untuk transkripsi. Angka pada kartu hanya mencakup berkas model dan pendukungnya. Mesin ONNX bisa dipakai ulang dari alat gambar. Pustaka [Transformers.js 3.7.6](https://github.com/huggingface/transformers.js) dimuat dari jsDelivr dan memakai bobot serta tokenizer yang lolos pemeriksaan integritas. Uji pemuatan di worker setiap kali memperbarui versi karena pemetaan modul ONNX bergantung pada format bundel.
 
 ## Struktur
+
+- `dist/ai/audio.js` mengelola berkas, mikrofon, dekode, gelombang, pembatalan dan pelepasan sumber daya.
+- `dist/ai/speech-worker.js` memuat Silero dan Whisper sesuai kebutuhan tanpa mengirim audio ke layanan inferensi.
+- `dist/ai/audio-results.js` menyediakan editor dan ekspor. `dist/ai/audio-format.mjs` menangani validasi, pewaktuan, dan encoding WAV.
 
 - `dist/ai/catalog.js` berisi definisi alat, filter, kartu, dan impor editor sesuai kebutuhan.
 - `dist/ai/editor.js` mengelola pemilih file, contoh, pembatalan, kuas, unduh PNG, dan penyimpanan.
@@ -14,6 +39,8 @@ Buka `/#ai-tools`. Dua puluh alat berbagi lima model. Halaman katalog tidak meng
 
 | Model | File | Penggunaan |
 |---|---|---|
+| [Silero VAD](https://huggingface.co/onnx-community/silero-vad) | 2,24 MB | Deteksi aktivitas suara |
+| [Whisper Tiny Q8](https://huggingface.co/Xenova/whisper-tiny) | 40,85 MB bobot | Pengenalan ucapan multi-bahasa |
 | [U²-NetP](https://huggingface.co/edgetools/u2netp) | 4,57 MB | Objek utama, stiker, studio produk, duotone |
 | [MODNet](https://huggingface.co/Xenova/modnet) | 6,63 MB | Mask potret, pasfoto, profil, siluet |
 | [Swin2SR](https://huggingface.co/Xenova/swin2SR-lightweight-x2-64) | 8,08 MB | Resolusi 2× |
@@ -29,5 +56,7 @@ Runtime melalui jsDelivr memakai ONNX Runtime Web 1.22.0 (WASM SIMD satu thread,
 Gunakan HTTPS atau localhost, browser modern dengan Worker, OffscreenCanvas, WebAssembly SIMD dan Web Crypto. MediaPipe juga memerlukan dukungan grafis browser. Gunakan JPG, PNG, atau WebP hingga 15 MB. Alat biasa mengecilkan sisi terpanjang ke 2.048 px bila perlu. Swin2SR membatasi input hingga 512 px dan memakai blok 64 px dengan halo 8 px. Operasi tersebut berat pada CPU. Uji juga dengan ponsel fisik sebelum promosi luas. Hasil sensor harus diperiksa manual, khususnya untuk wajah kecil dan profil. Kuas koreksi tersedia untuk mask, bukan deteksi wajah.
 
 ## Pengujian
+
+Jalankan `node --test tests/audio.mjs` untuk memeriksa format, batas waktu, perhitungan dan PCM. Untuk menguji semua alat audio bersama alat gambar, jalankan `AUDIO_FIXTURE=/path/ucapan.wav VIDEO_FIXTURE=/path/video.webm node tests/ai.cjs`. Gunakan WAV berisi ucapan Indonesia yang jelas sejak awal selama 6–10 detik. Chromium memakai berkas ini sebagai mikrofon simulasi. Video opsional harus memiliki trek ucapan. Tanpa variabel audio, tes browser tetap memeriksa jumlah kartu audio dan alur gambar.
 
 Jalankan `node tests/ai.cjs` dengan Playwright tersedia di Node dan Chromium terpasang. Gunakan `CHROMIUM_PATH` bila lokasi Chromium khusus. Server pengujian hanya mendengarkan localhost, tanpa akun dan tanpa pesanan. Uji mengunduh model asli dan memeriksa PNG, navigasi, ukuran viewport, koreksi, pemakaian ulang cache, serta penghapusan. Untuk pengujian manual, jalankan `python3 -m http.server 8765 --bind 127.0.0.1 -d dist` lalu buka `http://127.0.0.1:8765/#ai-tools`. API akun dan katalog produk memerlukan Worker. Ikuti README untuk rilis ke Worker yang sudah ada.

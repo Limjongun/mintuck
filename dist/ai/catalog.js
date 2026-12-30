@@ -23,21 +23,52 @@ const MiniAI=(()=>{
   ['hide','face',4,'Tutup wajah','Pasang bidang solid di atas setiap wajah terdeteksi. Periksa cakupannya.','anonim blok sensor','p'],
   ['pop','selfie',3,'Sorot warna','Pertahankan warna orang di atas latar hitam putih.','color splash monokrom','p']
  ].map(([mode,model,g,name,sub,tags,art])=>({id:'ai-'+mode,ai:true,mode,model,name,sub,tags:tags+' AI '+MintModels.names[model],cat:groups[g],art,price:0,ic:'WandSparkles'}))
+ const audio=[
+  ['transcript','Transkripsi audio','Ubah suara menjadi teks yang bisa diedit.','audio ke teks mp3 speech to text','FileText','TXT'],
+  ['silence','Hapus jeda','Pangkas hening di antara ucapan dan dengarkan hasilnya.','diam silence trim','Scissors','WAV'],
+  ['subtitle','Buat subtitle','Koreksi teks dan waktu untuk video atau audio.','caption takarir srt vtt','ScanText','SRT'],
+  ['duration','Durasi bicara','Lihat porsi waktu bicara dan waktu tanpa ucapan.','analisis durasi','ChartNoAxesCombined','CSV'],
+  ['video','Transkripsi video','Ambil dialog video beserta penanda waktu.','mp4 webm video ke teks','Play','TXT'],
+  ['record','Rekam suara aktif','Rekam dari mikrofon dan simpan hanya bagian bersuara.','recorder perekam speech only','Headphones','WAV'],
+  ['note','Catatan suara','Dikte catatan dan simpan dengan judul sendiri.','voice notes memo','Pencil','MD'],
+  ['podcast','Potong podcast','Persingkat jeda panjang dan pertahankan napas pendek.','podcast cutter','Headphones','WAV'],
+  ['lecture','Catatan kuliah','Susun transkrip per topik dengan judul dan penanda waktu.','materi dosen kuliah','BookOpen','MD'],
+  ['detect','Deteksi ucapan','Temukan setiap bagian bersuara dan putar dari awalnya.','aktivitas voice detector vad','ScanLine','CSV'],
+  ['meeting','Transkrip rapat','Lengkapi transkrip dengan keputusan dan tindak lanjut.','meeting notulen','Calendar','MD'],
+  ['chapters','Bab audio','Bagi rekaman di jeda panjang dan beri nama tiap bab.','chapters segmen audio','ListFilter','TXT'],
+  ['interview','Transkrip wawancara','Tandai pembicara tiap bagian secara manual.','interview narasumber','UserRound','TXT'],
+  ['pace','Tempo bicara','Hitung kata per menit dari transkrip yang bisa dikoreksi.','kecepatan pidato wpm','Timer','CSV'],
+  ['lrc','Teks sinkron','Buat penanda waktu per baris ucapan untuk pemutar LRC.','timestamp karaoke','Clock3','LRC']
+ ].map(([mode,name,sub,tags,ic,ext],i)=>{
+   const model=['silence','record','duration','podcast','detect','chapters'].includes(mode)?'vad':'whisper'
+   return {id:'ai-'+mode,mode,model,name,sub,tags:tags+' audio suara '+ext+' '+MintModels.names[model],cat:'Audio',ic,ext,price:0,ai:true,audio:true,index:i}
+ })
+ groups.splice(1,0,'Audio')
+ items.splice(4,0,...audio.slice(0,4))
+ items.push(...audio.slice(4))
+ function wave(p){
+   let bars=''
+   for(let i=0;i<42;i++){
+     const h=7+Math.round((25+22*Math.sin(i*.37+p.index))*Math.abs(Math.sin((i+1)*1.39+p.index)))
+     bars+='<rect x="'+(i*6+3)+'" y="'+(40-h/2)+'" width="3.3" height="'+h+'" rx="1.65"/>'
+   }
+   return '<span class="sound-art tone-'+p.index%4+'"><svg viewBox="0 0 256 80" class="sound-bars">'+bars+'</svg><span>'+icon(p.ic)+'</span><b>'+p.ext+'</b></span>'
+ }
  function tile(p){
    const saved=state.saved.includes(p.id)
    const src=p.art==='p'?'/ai/sample.webp':'/'+p.art+'.webp'
    const n=['pas','portrait','sheet','duo','profile','silhouette','sensor','hide'].indexOf(p.mode)
-   const picture=n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
+   const picture=p.audio?wave(p):n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
    return '<article class="tile ai-tile"><button data-action="open:'+p.id+'">'+
     '<span class="ai-art a-'+p.mode+'" aria-hidden="true">'+picture+'<i></i></span>'+
-    '<strong>'+p.name+'</strong><small>'+p.sub+'</small><span class="ai-foot">'+MintModels.mb(MintModels.size([p.model]))+' · Gratis</span><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
+    '<strong>'+p.name+'</strong><small>'+p.sub+'</small><span class="ai-foot">'+MintModels.mb(MintModels.size([...MintModels.parts(p.model),...(p.audio&&p.model==='whisper'?['vad']:[])]))+' · Gratis</span><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
     '<button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
  }
  async function open(p){
    show(p?.name||'Model di perangkat','<p>Menyiapkan editor…</p>')
    const target=modal.querySelector('.content')
    try{
-    const module=await import('./editor.js')
+    const module=p?.audio?await import('./audio.js'):await import('./editor.js')
     if(modal.open&&target.isConnected)cleanup=p?module.edit(p,target):module.manage(target)
    }catch(e){
     if(target.isConnected)target.textContent='Editor belum tersedia. Muat ulang halaman dan coba lagi.'
