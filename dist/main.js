@@ -87,11 +87,15 @@ function routeCatalog(){
  $('.search span').textContent=aiMode?'Cari AI Tools...':digital?'Cari produk...':'Cari tools...'
  $('.search').setAttribute('aria-label',aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools')
  $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':aiMode?'AI <span>Tools</span>':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
- $('#catalogIntro').textContent=!browsing?'':aiMode?MiniAI.items.length+' alat gratis untuk OCR, audio, foto, desain, dan produk.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('#catalogIntro').textContent=!browsing?'':aiMode?MiniAI.items.length+' alat gratis untuk foto, TTD, OCR, audio, dan desain.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'120 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
  shelfHeader(shelf)
  $('#bundle').hidden=digital||aiMode
  render()
  updateRail()
+ if(aiMode&&sub==='ttd'&&kind==='buat'){
+  history.replaceState(history.state,'','#ai-tools/ttd')
+  act('run:ai-ttd')
+ }
 }
 function updateRail(){
  const down=browsing||$('#catalog').getBoundingClientRect().top<innerHeight/2
@@ -157,14 +161,14 @@ function detail(p){
  (p.price&&!owned&&!usePack(p)?button(icon('ShoppingBag')+(state.bag.includes(p.id)?'Buka keranjang':'Tambah ke keranjang'),'add:'+p.id,'alt'):''))
 }
 function search(){
- show(aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(aiMode?'Cari OCR, subtitle, pasfoto...':digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
+ show(aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools','<input id="query" type="search" placeholder="'+(aiMode?'Cari TTD, OCR, subtitle...':digital?'Cari kaos, banner, CV...':'Cari PDF, jersey, Excel...')+'" aria-label="Pencarian" autocomplete="off"><div id="hits"></div>')
  const q=$('#query'),hits=$('#hits')
  q.oninput=()=>{const normalize=s=>s.toLowerCase().replace(/['’.-]/g,'').replace(/\bdesign\b/g,'desain').replace(/\bkaus\b/g,'kaos').replace(/&/g,' dan ')
  const code=q.value.trim().toUpperCase()
  const item=digital&&lookupSlot(code)
  if(item){hits.innerHTML=list([item]);return}
  const tokens=normalize(q.value.trim()).split(/\s+/)
- const found=(aiMode?MiniAI.items:digital?[...listings.values(),...digitalProducts]:[...catalog,pack]).filter(p=>{
+ const found=(aiMode?MiniAI.items:digital?[...listings.values(),...digitalProducts]:[...catalog,MiniAI.signature,pack]).filter(p=>{
   const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
   return tokens.every(t=>terms.includes(t))
  })

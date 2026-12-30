@@ -1,0 +1,83 @@
+.sign-art{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at top,#eeebff,#c6b6ff);color:#3d2692}
+.sign-art>span{width:60%;aspect-ratio:1.7;background:linear-gradient(#fff,#f5f3ff);position:relative;transform:rotate(-7deg);box-shadow:0 7px 14px #43337a33;border-radius:8%;display:grid;place-items:center}
+.sign-art>span svg{width:90%;height:auto}
+.sign-art>svg{position:absolute;top:27%;left:60%;width:22%;height:auto;fill:#d5ff54;filter:drop-shadow(0 3px 2px #4b299b39);stroke-width:1.45}
+.sign-art b{position:absolute;font-size:.67rem;bottom:7%;left:6%}
+dialog.sig-editor{width:min(728px,94vw)}
+.sig-editor .content,.sig-editor section,#sigCrop,#sigSource,#sigAdjust{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.sig-editor .content{padding:19px 24px 24px}
+.sig-editor svg{width:18px;height:18px;flex:none}
+.sig-editor .content p,.sig-editor .content label,.sig-editor button{font-size:.9rem}
+.sig-editor .content p,.sig-editor small{color:#54516d;line-height:1.45}
+.sig-editor small{font-size:.81rem}
+.sig-editor button,.sig-editor label,.sig-tools,.sig-row,.sig-actions,.sig-colors,.sig-privacy,.sig-model,#sigProcess{display:flex;align-items:center;gap:8px}
+.sig-editor button{justify-content:center;min-height:41px;padding:7px 12px;border-radius:14px;font-weight:650}
+.sig-editor button:disabled{opacity:.4;cursor:default}
+.sig-editor button:not(.green,.alt):enabled:hover{background-color:#e5e1f7}
+.sig-tabs,.sig-export{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sig-tabs{background:#eeecf9;border-radius:18px;padding:5px}
+.sig-tabs button{color:#544c71}
+.sig-tabs button[aria-pressed=true],#sigErase[aria-pressed=true]{background:#201d30!important;color:white}
+.sig-pad,.sig-transparent,#sigFrame{position:relative;overflow:hidden;border-radius:18px;background:white;border:1px solid #d7d3ea}
+.sig-pad{background:radial-gradient(#b6afdb5c .7px,transparent .9px) 0 0/18px 18px,#fff}
+.sig-pad:before{content:"";position:absolute;top:76%;left:8%;right:8%;border-top:1px dashed #beb7d9}
+.sig-placeholder{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);font-weight:500;color:#86809e;pointer-events:none;font-size:.95rem;white-space:nowrap}
+.sig-editor canvas{position:relative;display:block;touch-action:none;user-select:none;cursor:crosshair}
+#sigPad{width:100%;height:auto}
+.sig-row,.sig-editor label{justify-content:space-between;flex-wrap:wrap}
+.sig-editor label{font-weight:600}
+.sig-editor input[type=range]{width:min(49%,300px);height:32px;accent-color:#5d42bc;padding:0;border:0}
+.sig-width input[type=range]{width:115px}
+.sig-width output{font-size:.86rem;min-width:2em;text-align:center}
+.sig-actions{flex-wrap:wrap;gap:5px}
+.sig-actions button:not(.green),#sigReplace,#sigCancel{background:#eeecf9;color:#493a8b}
+#sigRedo svg{transform:scaleX(-1)}
+#sigClear{color:#934939}
+#sigPalette{border-top:1px solid #dedcea;padding-top:12px;font-size:.92rem}
+.sig-colors{gap:10px}
+.sig-colors button,.sig-colors input{border-radius:50%;padding:0;width:32px;height:32px;min-height:32px;color:white;cursor:pointer;border:0}
+.sig-colors button[aria-pressed=true],.sig-colors input.selected{outline:2px solid #7869c6;outline-offset:2px}
+.sig-colors button[aria-pressed=false] svg{visibility:hidden}
+.sig-colors input{background:conic-gradient(#fe806a,#faea63,#6fe7bd,#74b6ff,#c281ff,#fe806a);padding:4px;overflow:hidden}
+.sig-colors input::-webkit-color-swatch-wrapper{padding:0}
+.sig-colors input::-webkit-color-swatch{border:2px solid white;border-radius:50%}
+#sigStatus{font-size:.87rem;color:#473090}
+#sigStatus.bad{color:#9b3522}
+#sigStatus:empty{display:none}
+.sig-editor .sig-export button{min-height:49px;border-radius:26px;font-size:1rem}
+#sigInfo{text-align:center}
+.sig-privacy{padding:11px 14px;background:#eeedf7;border-radius:14px}
+.sig-privacy svg,.sig-model svg{color:#6b4fbd}
+#sigPick{flex-direction:column;justify-content:center;background:linear-gradient(125deg,#e6e0fc,#f3f0ff);border:1.5px dashed #8d7bce;min-height:148px;color:#463183}
+#sigPick svg{width:41px;height:41px;background:white;padding:9px;border-radius:13px}
+#sigFrame{justify-self:center;max-width:100%;border:0}
+#sigOriginal,#sigInk{max-height:32dvh;max-width:100%;width:auto;height:auto;margin:auto}
+#sigFrame span{position:absolute;border:2px solid #774dd3;background:#8866ff0c;box-shadow:0 0 0 100vmax #17143597;pointer-events:none}
+#sigRun{margin-left:auto}
+.sig-transparent{background:repeating-conic-gradient(#e3e2ec 0% 25%,white 0% 50%) 0 0/22px 22px;display:grid;place-items:center;min-height:110px}
+#sigInk:not(.erase){cursor:default;touch-action:auto}
+#sigInk.erase{cursor:crosshair;outline:2px solid #7653e2;outline-offset:-2px}
+#sigProcess progress{accent-color:#6344bb;flex:1}
+@media(max-width:620px){
+ .sig-editor .content{padding:14px;gap:12px}
+ .sig-editor .top{padding:9px 15px}
+ .sig-editor .top h2{font-size:1.23rem}
+ .sig-editor button,.sig-editor .content label,.sig-editor .content p{font-size:.84rem}
+ .sig-editor button{gap:5px;padding:7px 9px}
+ .sig-editor .sig-export button{font-size:.87rem;padding:6px}
+ .sig-editor .sig-tabs button{padding:6px 3px}
+ .sig-tabs{gap:3px}
+ .sig-row .sig-width{width:100%;flex-wrap:nowrap}
+ .sig-width input[type=range]{flex:1;min-width:0}
+ .sig-editor section,#sigCrop,#sigSource,#sigAdjust{gap:9px}
+ .sig-colors{gap:8px}
+ .sig-colors button,.sig-colors input{width:29px;height:29px;min-height:29px}
+ .sig-editor small{font-size:.76rem}
+ .sign-art b{font-size:.57rem}
+ #sigRun{flex:1}
+}
+@media(max-width:380px){
+ .sig-editor .sig-tabs svg{display:none}
+ #sigAdjust label input{width:44%}
+ .sig-editor .sig-export button{font-size:.8rem}
+}

@@ -1,6 +1,20 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Katalog memuat 43 alat dengan 20 alat gambar, 15 alat audio, dan 8 alat OCR. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 44 alat dengan 20 alat gambar, 15 alat audio, 8 alat OCR, dan 1 alat TTD digital. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+
+## TTD digital
+
+[Buka editor](https://minttuck.ekoalem55.workers.dev/#ai-tools/ttd/buat) atau cari TTD pada Tools dan AI Tools. Satu kartu membuka dua tab. Draf bertahan selama berpindah tab dan dibuang ketika editor ditutup. Riwayat aplikasi menyimpan ID alat saja. Gunakan tanda tangan milik sendiri. PNG dan SVG berisi gambar tanpa sertifikat elektronik, validasi identitas atau jaminan integritas dokumen.
+
+- **Gambar TTD** merekam titik Pointer Events dari jari, stylus, atau mouse dan merapikan garis dengan kurva kuadratik. Ketebalan berlaku pada goresan berikutnya. Warna tinta berlaku untuk seluruh hasil. SVG mempertahankan jalur pena.
+- **Foto ke TTD** menerima JPEG, PNG atau WebP hingga 15 MB dan 32 megapiksel. Gunakan tinta hitam atau biru pada kertas terang. Putar dan seret untuk memilih area tanda tangan, lalu pilih Pisahkan tinta. Foto diperkecil hingga 2.200 piksel pada sisi panjang dan 2,9 megapiksel. Atur sensitivitas dan ambang luas bintik. Penghapus manual dapat membuang noda atau tulisan lain. Periksa kembali titik kecil dan goresan tipis. Garis kertas, latar gelap, bayangan tajam, dan tinta yang bercampur teks dapat mengurangi kualitas. Model memilah tinta dari latar dan tidak membedakan pemilik tanda tangan.
+- PNG memakai kanal alfa. SVG foto menelusuri kontur dengan aturan isi genap-ganjil untuk mempertahankan lubang. Kontur ini merupakan pendekatan terhadap gambar. Jika terlalu banyak detail, bersihkan bintik atau gunakan PNG. Kedua format dipangkas otomatis dan tidak menyertakan foto asli.
+
+### Model dan pengujian
+
+`dist/ai/ink-worker.js` menjalankan pengklasifikasi piksel MLP 6–12–1 lokal, dengan fitur kecerahan, warna dan kontras terhadap lingkungan pada beberapa skala. Bobot di `ink-weights.mjs` disertakan sebagai modul aplikasi dan dimuat hanya saat pemisahan tinta. Tidak ada panggilan ke API inferensi atau unduhan model pihak ketiga. Tombol Kelola model hanya mengelola aset eksternal. Jalankan `OPENBLAS_NUM_THREADS=1 python scripts/train_ink.py` dengan NumPy, SciPy, Pillow, dan scikit-learn untuk melatih ulang menggunakan coretan sintetis. Validasi sintetis tidak mengukur ketepatan pada foto pengguna.
+
+Uji dengan `node --test tests/signature.mjs` dan `node tests/signature.cjs` menggunakan Playwright dan Chromium. Uji browser membuat contoh bergambar secara lokal, membuka dua tab, menguji pemotongan dan penghapus, memeriksa transparansi, membaca kembali SVG dan PNG serta memastikan editor kosong setelah ditutup.
 
 ## OCR
 
