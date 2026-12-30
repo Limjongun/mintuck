@@ -121,3 +121,13 @@ dialog.advDialog{width:min(920px,95vw)}
  .advLine{font-size:.92rem}
  .advLine button{font-size:.77rem}
 }
+
+.advGenerate{display:grid;gap:10px;border:1px solid #d8d3fa;padding:15px;border-radius:17px;background:linear-gradient(130deg,#f1eeff,#fafbff)}
+.advGenerate strong{display:flex;align-items:center;gap:8px;color:#453480;font-size:.91rem}
+.advGenerate strong svg{width:20px}
+.advGenerate button{font-weight:700;font-size:.91rem;background:#2c2353;color:white;border-radius:24px;width:100%;padding:12px}
+.advGenerate button:disabled{opacity:.55;cursor:wait}
+.advGenerate #advCopyAI{margin-top:8px;background:#e5e1ff;color:#412d91}
+#advStatus{font-size:.84rem;line-height:1.5;overflow-wrap:anywhere;color:#50359a}
+#advStatus:empty{display:none}
+.advGenerate textarea{line-height:1.5}

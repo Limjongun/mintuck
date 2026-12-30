@@ -11,14 +11,16 @@ Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga
 
 ## Advance AI
 
-Katalog ada di `dist/advance/catalog.js`. Dialog `dist/advance/studio.mjs` dimuat saat alat dibuka. Pilih contoh atau gambar sendiri (JPG, PNG, WebP hingga 20 MB dan 50 MP), atur target, lalu salin instruksi. Pratinjau menampilkan gambar sumber. Dimensi keluaran adalah perkiraan, belum ada inferensi, unggahan atau transaksi.
+Katalog ada di `dist/advance/catalog.js`. Dialog `dist/advance/studio.mjs` dimuat saat alat dibuka. Pilih contoh atau gambar sendiri (JPG, PNG, WebP hingga 20 MB dan 50 MP), atur target, lalu salin instruksi. Pratinjau menampilkan gambar sumber. Dimensi keluaran adalah perkiraan, belum ada pemrosesan gambar, unggahan file atau transaksi.
 
 - [Image Upscale](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-upscale) menawarkan skala 2×, 4×, dan 8×.
 - [Image Restoration](https://minttuck.ekoalem55.workers.dev/#advance-ai/foto/image-restoration) menyediakan pilihan jenis kerusakan dan intensitas.
 - [DTF Enhance](https://minttuck.ekoalem55.workers.dev/#advance-ai/desain-cetak/dtf-enhance) menghitung lebar piksel dari sentimeter × DPI ÷ 2,54 dan mempertahankan rasio gambar.
 - Alat lain meliputi Product Studio, Logo Rebuild, Image Extend, Background Replace, dan Portrait Retouch.
 
-Rencana integrasi berikutnya menggunakan OpenCode dan DeepSeek V4 Flash untuk instruksi teks. Pilih layanan pengolah gambar terpisah dan simpan kredensial di Worker. Sebelum mengirim file, tampilkan penyedia, persetujuan unggah, serta biaya yang berlaku.
+Admin dapat menekan **Susun instruksi AI** untuk mengirim teks pengaturan, dimensi, dan catatan ke OpenCode melalui `POST /api/advance/prompt`. Worker memeriksa sesi admin, asal permintaan, ukuran dan parameter. Batas uji 5 permintaan per menit per admin di setiap lokasi Cloudflare. Model tunggal `deepseek-v4.1-flash-free` tanpa pengalihan ke model berbayar. HTTP 429 dari penyedia tidak memicu percobaan otomatis. Salin manual tetap tersedia. Pemrosesan gambar memerlukan layanan terpisah.
+
+Simpan atau rotasi `OPENCODE_API_KEY` lewat `wrangler secret put OPENCODE_API_KEY`. Jangan memasukkan kunci di kode, log, atau konfigurasi publik. Jalankan `node --test tests/advance.mjs` untuk menguji Worker tanpa menyentuh API eksternal.
 
 Setelah `npm run build`, jalankan `node tests/advance.cjs` dengan Playwright dan Chromium tersedia. Pengujian menggunakan server lokal dengan API tiruan. Variabel `CHROMIUM_PATH` dapat menunjuk ke Chromium yang terpasang.
 
