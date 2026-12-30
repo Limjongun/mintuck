@@ -63,6 +63,16 @@ $('[data-segment="produk-digital"] b').textContent=digitalProducts.length
 const secondNav=$('nav.segments').cloneNode(true)
 secondNav.setAttribute('aria-label','Pilih katalog')
 $('#catalogSegments').append(secondNav)
+function openReader(){
+ show('MD Reader','<div id="mdHost">Menyiapkan pembaca…</div>')
+ const host=$('#mdHost')
+ let dispose
+ cleanup=()=>{dispose?.();modal.classList.remove('mdDialog')}
+ modal.classList.add('mdDialog')
+ import('./reader/reader.mjs').then(({mount})=>{
+  if(host.isConnected&&modal.open)dispose=mount(host)
+ }).catch(()=>{host.textContent='Pembaca gagal dimuat. Periksa jaringan dan coba lagi.'})
+}
 function openDocuments(p){
  show(p.name,'<div id="docStudio" aria-live="polite">Menyiapkan alat…</div>')
  const root=$('#docStudio');root.dataset.tool=p.path
@@ -97,13 +107,13 @@ function routeCatalog(){
  $('.search span').textContent=aiMode?'Cari AI Tools...':digital?'Cari produk...':'Cari tools...'
  $('.search').setAttribute('aria-label',aiMode?'Cari AI Tools':digital?'Cari produk digital':'Cari tools')
  $('#catalogTitle').innerHTML=!browsing?'Jelajahi katalog':aiMode?'AI <span>Tools</span>':digital?'Produk <span>digital</span>':'Tools <span>browser</span>'
- $('#catalogIntro').textContent=!browsing?'':aiMode?MiniAI.items.length+' alat gratis untuk foto, TTD, OCR, audio, dan desain.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'127 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
+ $('#catalogIntro').textContent=!browsing?'':aiMode?MiniAI.items.length+' alat gratis untuk foto, TTD, OCR, audio, dan desain.':digital?digitalProducts.length+' jenis produk dalam '+(productCategories.length-1)+' kategori. Pilih jenis untuk melihat kartu produk.':'128 alat dalam 10 kategori dan satu game. Jalankan langsung di browser.'
  shelfHeader(shelf)
  $('#bundle').hidden=digital||aiMode
  render()
  updateRail()
- if(route==='tools'&&category===shelves[0]&&kind){
-  const tool=catalog.find(p=>p.path===kind)
+ if(route==='tools'&&kind){
+  const tool=catalog.find(p=>p.path===kind&&p.cat===category)
   if(tool){history.replaceState(history.state,'','#tools/'+sub);act('run:'+tool.id)}
  }
  if(aiMode&&sub==='ttd'&&['buat','massal'].includes(kind)){
@@ -144,10 +154,10 @@ function render(){
  $('#featured').innerHTML=Array.from({length:4},(_,i)=>tile(catalog[(offset+i)%6],true)).join('')
  $('#filters').innerHTML=sections().map(c=>'<button class="'+(category===c?'on':'')+'" aria-pressed="'+(c===category)+'" data-action="filter:'+c+'">'+(c===printCategory?icon('Shirt'):'')+c+'</button>').join('')
  const matches=inventory().filter(p=>category==='Semua'||(category===p.cat&&(!printSelect.value||slug(p.section)===printSelect.value))||(category==='Gratis'&&!p.price)).sort((a,b)=>(a.num||999)-(b.num||999))
- if(category===shelves[0])matches.sort((a,b)=>Number(!!b.path)-Number(!!a.path))
+ if(category===shelves[0]||category===shelves[5])matches.sort((a,b)=>Number(!!b.path)-Number(!!a.path))
  $('#grid').innerHTML=matches.slice(0,shown).map(p=>aiMode?MiniAI.tile(p):digital?productTile(p):tile(p,false)).join('')||'<p>Belum ada produk di kategori ini.</p>'
  $('#more').hidden=matches.length<=shown
- const total=category==='Semua'&&!digital&&!aiMode?'127 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
+ const total=category==='Semua'&&!digital&&!aiMode?'128 alat + 1 game':matches.length+(digital?' jenis produk':category==='Game'?' game':category==='Gratis'?' pilihan':' alat')
  $('#tally').textContent=(category===printCategory?'':category+' · ')+total
  if(!$('#more').hidden)$('#more').textContent='Tampilkan '+Math.min(12,matches.length-shown)+' lagi'
 }
@@ -275,7 +285,7 @@ function act(action){
  case 'pay':pay();break
  case 'resume':pending?.after?.(false);pending=null;break
  case 'models':MiniAI.open();break
- case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.ai)MiniAI.open(p);else if(p.path&&p.num>=121)openDocuments(p);else if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break
+ case 'run':state.recent=[id,...state.recent.filter(i=>i!==id)].slice(0,15);save();if(p.ai)MiniAI.open(p);else if(p.id==='mt128')openReader();else if(p.path&&p.num>=121)openDocuments(p);else if(p.num&&Studio.has(p.num))Studio.open(p);else run(p);break
  }}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)act(b.dataset.action)})
 document.addEventListener('keydown',e=>{if(!modal.open&&e.key==='/'){e.preventDefault();search()}})

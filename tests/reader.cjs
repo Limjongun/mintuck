@@ -1,0 +1,112 @@
+// Browser tests for the built local Markdown reader
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const {createServer}=require('node:http')
+const {readFile}=require('node:fs/promises')
+const {resolve,extname,sep}=require('node:path')
+const root=resolve(__dirname,'../dist')
+const types={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.woff':'font/woff','.svg':'image/svg+xml'}
+const server=createServer(async(req,res)=>{
+  const url=new URL(req.url,'http://localhost')
+  const f=resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname))
+  if(req.method!=='GET'||!f.startsWith(root+sep)){res.writeHead(403);return res.end()}
+  if(url.pathname.startsWith('/api/')){
+    res.setHeader('Content-Type','application/json')
+    return res.end(JSON.stringify({user:null,categories:[],products:[],subcategories:[]}))
+  }
+  try{res.setHeader('Content-Type',types[extname(f)]||'application/octet-stream');res.end(await readFile(f))}
+  catch{res.writeHead(404);res.end()}
+})
+async function run(){
+  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
+  const origin='http://127.0.0.1:'+server.address().port
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
+  try{
+    const p=await browser.newPage({viewport:{width:390,height:844},permissions:['clipboard-read','clipboard-write']})
+    p.setDefaultTimeout(6000)
+    const failures=[]
+    p.on('pageerror',e=>{console.error(e);failures.push(e.message)})
+    await p.route('**/*',r=>{
+      const req=r.request()
+      if(req.method()!=='GET'||new URL(req.url()).origin!==origin){failures.push('Unexpected request '+req.url().slice(0,54));return r.abort()}
+      r.continue()
+    })
+    const click=s=>p.locator('#mdHost').locator(s).click()
+    const ui=s=>p.locator('#mdHost').locator(s)
+    const verifyWidth=async()=>assert(await p.evaluate(()=>modal.scrollWidth<=modal.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1))
+    const shot=async name=>{if(process.env.MD_CAPTURE)await p.screenshot({path:process.env.MD_CAPTURE+'/'+name+'.png'})}
+    await p.goto(origin+'/#tools/teks-belajar/md-reader')
+    await ui('#pick').waitFor()
+    await p.waitForFunction(()=>document.querySelector('#mdHost').shadowRoot.querySelector('link').sheet)
+    await verifyWidth()
+    await shot('home')
+    await click('#example');await ui('article h1').waitFor()
+    assert.equal(await ui('article tr').count(),4)
+    assert.equal(await ui('li.task input:checked').count(),2)
+    assert.equal(await ui('article .hljs-keyword').count(),1)
+    assert.equal(await ui('article pre').textContent(),'const piksel = (cm, dpi) => Math.round(cm / 2.54 * dpi)\nconsole.log(piksel(30, 300))')
+    await shot('mobile')
+    await click('.codebar button')
+    assert.equal(await p.evaluate(()=>navigator.clipboard.readText()),await ui('pre').textContent())
+    await click('#tocBtn')
+    await ui('#outline button').last().click()
+    assert(await ui('#toc').isHidden())
+    assert(await ui('#page').evaluate(el=>el.scrollTop>0))
+    await click('#typeBtn');await click('[data-theme=dark]');await click('#larger')
+    assert.equal(await ui('article').evaluate(el=>getComputedStyle(el).fontSize),'18px')
+    await click('#typeBtn')
+    await p.setViewportSize({width:1200,height:880})
+    await ui('#toc').waitFor()
+    await ui('article a').first().click()
+    assert(p.url().endsWith('#tools/teks-belajar'))
+    await shot('desktop')
+    await p.keyboard.press('Control+f')
+    await ui('#query').fill('tim desain dan operator')
+    await ui('mark.current').first().waitFor()
+    assert.equal(await ui('#count').innerText(),'1/1')
+    await ui('#query').fill('untuk')
+    await p.waitForFunction(()=>document.querySelector('#mdHost').shadowRoot.querySelector('#count').textContent==='1/3')
+    await click('#next');assert.equal(await ui('#count').innerText(),'2/3')
+    await click('#clear')
+    await click('#moreBtn');await click('#again')
+    await ui('#paste').fill('# Catatan\n\n## Dua\n\n**Hai** ~~dunia~~')
+    await click('#go')
+    await ui('del').waitFor()
+    await click('#sourceBtn')
+    const text='# Catatan baru\n\nX &amp; Y\n\n## Dua\n\nTiga\n'
+    await ui('#source').fill(text)
+    await click('#apply');await ui('article h1').filter({hasText:'Catatan baru'}).waitFor()
+    assert.equal(await ui('article p').first().textContent(),'X & Y')
+    await click('#moreBtn')
+    const result=p.waitForEvent('download')
+    await click('#download')
+    assert.equal(await readFile(await (await result).path(),'utf8'),text)
+    await click('#moreBtn');await click('#again')
+    const file=async(name,body)=>ui('#file').setInputFiles({name,mimeType:'text/markdown',buffer:Buffer.from(body)})
+    await file('fail.md',' ')
+    await ui('#notice').filter({hasText:'kosong'}).waitFor()
+    await file('fail.md',Buffer.alloc(2000001,65))
+    await ui('#notice').filter({hasText:'2 MB'}).waitFor()
+    const raw=['# Uji file','', '<script>window.pwn=1</script>','','<img src="https://example.org/t" onerror="window.pwn=1">','',
+     '[Jahat](javascript:alert%281%29) ![track](https://example.org/p.png) [sumber](https://example.org)','',
+     '~~~html','<script>window.pwn=2</script>','~~~','','|Kiri|Kanan|','|:--|--:|','|X|Y|','',
+     ...Array.from({length:80},(_,i)=>'## Bab '+(i+1)+'\n\nTeks laporan cetak untuk pembaca. Pajak dan penjualan toko.\n'),'AkhirTestDokumen'].join('\n')
+    await file('README.md',raw)
+    await ui('article h1').waitFor()
+    assert.equal(await ui('article script, article img, article iframe, article [onerror]').count(),0)
+    assert.equal(await ui('article a').count(),1)
+    assert.equal(await ui('article .load-image').count(),1)
+    assert.equal(await ui('article h2').count(),80)
+    assert.equal(await p.evaluate(()=>window.pwn),undefined)
+    await p.setViewportSize({width:320,height:690});await verifyWidth()
+    if(process.env.MD_CAPTURE)await p.pdf({path:process.env.MD_CAPTURE+'/test.pdf',format:'A4'})
+    await p.click('#modal [data-action=close]')
+    await p.waitForSelector('#modal',{state:'hidden'})
+    await p.click('[data-action="open:mt128"]')
+    await ui('#pick').waitFor()
+    assert.equal(await ui('#paste').inputValue(),'')
+    assert.deepEqual(failures,[])
+    console.log('MD Reader OK • file, paste, GFM, code, TOC, themes, search, edit, downloads, error handling and privacy')
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

@@ -2,7 +2,7 @@
 
 Navigasi utama membagi etalase menjadi dua segmen.
 
-- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 127 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
+- [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 128 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
@@ -221,3 +221,9 @@ Jalankan `npm ci` dan `npm run build` sebelum menjalankan server statis dan sebe
 - [Formulir PDF interaktif](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/formulir-pdf) — Isi formulir atau buat kolom teks, centang dan pilihan yang bisa diisi di pembaca PDF.
 - [PDF ke Word](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/pdf-ke-word) — Ubah PDF menjadi DOCX untuk disunting. Tinjau kembali tata letak dokumen kompleks.
 - [Word ke PDF](https://minttuck.ekoalem55.workers.dev/#tools/pdf-surat/word-ke-pdf) — Konversi DOC atau DOCX dan tinjau halaman sebelum mengunduh PDF.
+
+## MD Reader · 128
+
+[Buka MD Reader](https://minttuck.ekoalem55.workers.dev/#tools/teks-belajar/md-reader) di Teks & Belajar. Gunakan `npm ci` lalu `npm run build` untuk menyiapkan parser Markdown dan pewarnaan kode lokal. Jalankan `node tests/reader.cjs` dengan Playwright dan Chromium.
+
+Satu file teks UTF-8 berukuran maksimal 2 MB per sesi. Markdown diproses di Web Worker. Elemen HTML mentah tampil sebagai teks, tautan eksternal perlu tindakan pengguna, gambar HTTPS perlu persetujuan per gambar. Isi dokumen tidak disimpan di akun atau penyimpanan browser oleh aplikasi. Unduh salinan sebelum menutup perubahan.

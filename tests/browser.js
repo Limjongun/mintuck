@@ -56,6 +56,9 @@
  await wait(()=>!document.querySelector('#submitTool').disabled)
  if(document.querySelector('#problem').textContent)throw Error(document.querySelector('#problem').textContent)
  if(!document.querySelector('#workout').childNodes.length)throw Error('Result not rendered')
+ }else if(p.id==='mt128'){
+ act('run:'+p.id)
+ await wait(()=>document.querySelector('#mdHost')?.shadowRoot?.querySelector('#pick'))
  }else if(p.path&&p.num>=121){
  act('run:'+p.id)
  await wait(()=>document.querySelector('#docStudio')?.dataset.tool===p.path&&document.querySelector('#docFile'))

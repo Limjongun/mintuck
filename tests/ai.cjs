@@ -148,7 +148,7 @@ async function run(){
     assert.equal(await p.locator('.ai-tile').count(),2)
     await p.goto(origin+'/#tools')
     await p.waitForSelector('#grid .tile:not(.ai-tile)')
-    assert.match(await p.textContent('#tally'),/127 alat/)
+    assert.match(await p.textContent('#tally'),/128 alat/)
     assert.deepEqual(errors,[])
     console.log('MintTuck AI OK')
   }finally{await browser.close()}

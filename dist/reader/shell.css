@@ -1,0 +1,21 @@
+dialog.mdDialog{background:#fcfbff;width:min(584px,96vw);max-height:94dvh}
+.mdDialog .content{padding:0;display:block}
+.mdDialog .top{padding:10px 20px;background:inherit}
+.mdDialog .top h2{font-size:21px}
+.mdDialog .top button{width:38px;height:38px}
+.mdDialog[open]:has(.reading){width:min(1180px,97vw);height:min(94dvh,1040px);display:flex;flex-direction:column;overflow:hidden}
+.mdDialog[open]:has(.reading) .content,.mdDialog #mdHost.reading{min-height:0;height:100%;min-width:0}
+.mdDialog:has([data-mode=dark]){color:#f5f3ff;background:#191922}
+.mdDialog:has([data-mode=dark]) .top{border-color:#373749}
+.mdDialog:has([data-mode=dark]) .top button{background:#39384f}
+.mdDialog:has([data-mode=paper]){background:#faf4e8}
+@media(max-width:740px){
+ .mdDialog[open]:has(.reading){height:100dvh;max-height:100dvh;width:100vw;max-width:100vw;border-radius:0}
+ .mdDialog .top{padding:8px 14px}
+}
+@media print{
+ html:has(.mdDialog),body:has(.mdDialog){background:white!important;overflow:visible!important;margin:0!important;padding:0!important;height:auto!important}
+ body:has(.mdDialog)>:not(.mdDialog),.mdDialog .top{display:none!important}
+ dialog.mdDialog[open]:has(.reading),.mdDialog .content,.mdDialog #mdHost.reading{display:block!important;position:static!important;inset:auto!important;margin:0!important;max-height:none!important;height:auto!important;width:100%!important;max-width:none!important;border-radius:0;box-shadow:none;overflow:visible!important;background:white!important}
+ .mdDialog::backdrop{display:none;background:transparent;backdrop-filter:none}
+}

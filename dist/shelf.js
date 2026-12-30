@@ -62,6 +62,9 @@ function combine(small){
    const num=121+i
    full.push({id:'mt'+num,num,path,name,desc,sub:desc.split('. ')[0],tags:name+' '+aliases+' '+num+' '+desc,ic,price:0,cat:shelves[0]})
  })
+ full.push({id:'mt128',num:128,path:'md-reader',name:'MD Reader',ic:'BookOpen',price:0,cat:shelves[5],
+  sub:'Buka dan baca file Markdown',desc:'Buka file .md atau tempel teks. Cari isi dokumen, jelajahi daftar isi dan salin kode langsung di browser.',
+  tags:'128 md reader markdown viewer readme baca pembaca berkas file .markdown teks pratinjau catatan kode'})
  const first=['pdf','photo','jersey','csv','timer','match'].map(id=>full.find(p=>p.id===id)||small.find(p=>p.id===id))
  return [...first,...full.filter(p=>!first.includes(p))]
 }
