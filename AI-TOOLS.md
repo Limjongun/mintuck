@@ -1,6 +1,17 @@
 # AI Tools MintTuck
 
-Buka `/#ai-tools`. Katalog memuat 44 alat dengan 20 alat gambar, 15 alat audio, 8 alat OCR, dan 1 alat TTD digital. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+Buka `/#ai-tools`. Katalog memuat 45 alat dengan 20 alat gambar, 15 alat audio, 8 alat OCR, dan 2 alat tanda tangan. Halaman katalog tidak mengunduh bobot atau mesin inferensi. Gambar contoh diambil dari aset lokal MintTuck, termasuk potret sintetis. Dokumen, gambar, rekaman, dan transkrip pengguna tetap di browser. Ketika pengguna menekan Proses atau Unduh model, browser melakukan GET ke penyedia aset bila belum tersimpan. Penyedia tersebut dapat melihat metadata koneksi. Tidak ada API key, biaya kredit, entitlement, migrasi database, atau perubahan transaksi untuk batch ini.
+
+## TTD massal
+
+[Buka TTD massal](https://minttuck.ekoalem55.workers.dev/#ai-tools/ttd/massal). Gunakan tanda tangan milik sendiri pada dokumen yang berhak ditandatangani. Pilih PNG transparan, gambar tanda tangan, atau pisahkan tinta dari foto. Editor TTD digital juga menyediakan tombol Pakai untuk TTD massal. Draf tanda tangan dan dokumen diproses di browser tanpa diunggah.
+
+1. Tambahkan hingga 30 PDF dengan total maksimal 50 MB dan 500 halaman. File yang tidak bisa dibuka, terenkripsi atau terdeteksi memiliki kamus tanda tangan dengan ByteRange akan dilewati. Pemeriksaan ini tidak memverifikasi sertifikat.
+2. Pilih halaman terakhir (bawaan), pertama, semua, atau rentang seperti 1, 3-5. Rentang yang melewati jumlah halaman memblokir ekspor hingga diperbaiki. Nomor ganda diproses sekali.
+3. Geser gambar di pratinjau atau ketuk lokasi tujuan. Pilih lingkup semua dokumen atau hanya dokumen yang sedang tampil. Setelah mengubah pengaturan khusus, gunakan tombol Samakan semua untuk menyalin seluruh pengaturan dokumen aktif. Periksa pratinjau tiap dokumen, terutama bila tata letaknya berbeda.
+4. Buat dan unduh salinan. Satu dokumen menghasilkan PDF, beberapa dokumen menghasilkan ZIP berisi salinan bernomor. Periksa laporan bila sebagian file gagal. Dokumen asli tetap utuh. Hasil memuat gambar tanda tangan tanpa sertifikat elektronik.
+
+Modul `dist/ai/batch.js` menyiapkan pratinjau PDF.js dan memproses PDF satu per satu. `dist/ai/batch-pdf.mjs` menerjemahkan posisi relatif dalam area tampilan ke koordinat PDF termasuk CropBox dan rotasi, lalu menyematkan gambar menggunakan PDF-lib. Penggabungan hasil memakai JSZip. Pada ponsel dengan memori terbatas, bagi pekerjaan besar menjadi beberapa kelompok. Jalankan `node --test tests/batch.mjs` dan `node tests/batch.cjs` dengan Playwright serta Chromium untuk menguji posisi, pembatalan, dan isi arsip.
 
 ## TTD digital
 

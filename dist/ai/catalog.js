@@ -61,7 +61,8 @@ const MiniAI=(()=>{
  items.push(...scans.slice(4))
  const signature={id:'ai-ttd',mode:'ttd',name:'TTD digital',sub:'Gambar tanda tangan atau pisahkan tinta dari foto.',tags:'ttd digital tanda tangan foto signature paraf transparan scan png svg',cat:'TTD',ic:'Pencil',price:0,ai:true}
  groups.splice(1,0,'TTD')
- items.unshift(signature)
+ const batch={id:'ai-ttd-massal',mode:'ttd-massal',batch:true,name:'TTD massal',sub:'Tempel satu tanda tangan ke banyak PDF dan unduh ZIP.',tags:'tanda tangan ttd massal banyak dokumen pdf paraf bulk batch sign zip',cat:'TTD',ic:'FileStack',price:0,ai:true}
+ items.unshift(signature,batch)
  function signArt(){
    return '<span class="sign-art"><span><svg viewBox="0 0 180 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="4" d="M12 57 Q63 -4 48 25 T21 61 C-4 66 93 6 79 22 S46 74 68 54 S89 29 85 44 Q83 56 95 43 T106 46 Q116 35 121 42 T158 34"/><path stroke-width="2.5" d="M49 68 Q113 53 158 55"/></svg></span>'+icon('Pencil')+'<b>PNG · SVG</b></span>'
  }
@@ -80,22 +81,22 @@ const MiniAI=(()=>{
    const saved=state.saved.includes(p.id)
    const src=p.art==='p'?'/ai/sample.webp':'/'+p.art+'.webp'
    const n=['pas','portrait','sheet','duo','profile','silhouette','sensor','hide'].indexOf(p.mode)
-   const picture=p===signature?signArt():p.ocr?scanArt(p):p.audio?wave(p):n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
+   const picture=p===batch?'<span class="batch-art"><i></i><i></i><span>'+icon('FileStack')+'<svg viewBox="0 0 120 40"><path d="M4 29 Q61 -7 42 13 T39 28 Q73 -3 62 18 T77 24 Q86 14 89 21 T114 15 M28 36 L105 29" stroke="currentColor" fill="none" stroke-width="3.5" stroke-linecap="round"/></svg></span><b>PDF · ZIP</b></span>':p===signature?signArt():p.ocr?scanArt(p):p.audio?wave(p):n<0?'<img loading="lazy" src="'+src+'" alt="">':'<span class="ai-example" style="background-position:'+100*n/7+'% center"></span>'
    return '<article class="tile ai-tile"><button data-action="open:'+p.id+'">'+
     '<span class="ai-art a-'+p.mode+'" aria-hidden="true">'+picture+'<i></i></span>'+
-    '<strong>'+p.name+'</strong><small>'+p.sub+'</small><span class="ai-foot">'+(p===signature?'2 mode':MintModels.mb(MintModels.size([...MintModels.parts(p.model),...(p.audio&&p.model==='whisper'?['vad']:[])])))+' · Gratis</span><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
+    '<strong>'+p.name+'</strong><small>'+p.sub+'</small><span class="ai-foot">'+(p===batch?'30 PDF':p===signature?'2 mode':MintModels.mb(MintModels.size([...MintModels.parts(p.model),...(p.audio&&p.model==='whisper'?['vad']:[])])))+' · Gratis</span><span class="go">'+icon('ArrowUpRight')+'</span></button>'+
     '<button class="smallbtn '+(saved?'saved':'')+'" aria-label="'+(saved?'Hapus dari koleksi ':'Simpan ')+p.name+'" aria-pressed="'+saved+'" data-action="save:'+p.id+'">'+icon('Bookmark')+'</button></article>'
  }
  async function open(p){
    show(p?.name||'Model di perangkat','<p>Menyiapkan editor…</p>')
    const target=modal.querySelector('.content')
    try{
-    const module=p===signature?await import('./signature.js'):p?.ocr?await import('./ocr.js'):p?.audio?await import('./audio.js'):await import('./editor.js')
+    const module=p===signature||p===batch?await import('./signature.js'):p?.ocr?await import('./ocr.js'):p?.audio?await import('./audio.js'):await import('./editor.js')
     if(modal.open&&target.isConnected)cleanup=p?module.edit(p,target):module.manage(target)
    }catch(e){
     if(target.isConnected)target.textContent='Editor belum tersedia. Muat ulang halaman dan coba lagi.'
     console.error(e)
    }
  }
- return {items,groups,tile,open,signature}
+ return {items,groups,tile,open,signature,batch}
 })()

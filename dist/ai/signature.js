@@ -3,9 +3,14 @@ import {bounds,penPath,trace} from './sign-path.mjs'
 const colors=['#11131c','#123881','#2156d7','#683cbf']
 const make=(width,height)=>Object.assign(document.createElement('canvas'),{width,height})
 const context=canvas=>canvas.getContext('2d',{willReadFrequently:true})
-export function edit(p,root){
+export function edit(p,host){
+  const root=document.createElement('div'),panel=document.createElement('div')
+  root.className='sig-studio';panel.className='batch-panel';panel.hidden=true
+  host.replaceChildren(root,panel)
+  let batch,opening=false
   modal.classList.add('sig-editor')
   root.innerHTML=`
+  ${p.batch?'<div class="batch-intro"><b>1 · Siapkan tanda tangan</b><small>Gambar, ambil dari foto, atau gunakan PNG transparan. Setelah itu, pilih hingga 30 PDF.</small><button id="sigUploadPng">'+icon('Upload')+'Gunakan PNG transparan</button><input type="file" id="sigReadyPng" hidden accept="image/png"></div>':''}
   <div class="sig-tabs">
     <button id="sigDraw" aria-pressed="true">${icon('Pencil')}Gambar TTD</button>
     <button id="sigPhoto" aria-pressed="false">${icon('Image')}Foto ke TTD</button>
@@ -63,6 +68,7 @@ export function edit(p,root){
     </div>
   </div>
   <div id="sigStatus" role="status"></div>
+  <button class="action ${p.batch?'green':'alt'}" id="sigBatch">${icon('FileStack')}${p.batch?'Lanjut pilih PDF':'Pakai untuk TTD massal'}${icon('ArrowRight')}</button>
   <div class="sig-export" id="sigExport">
     <button class="action green" id="sigPng">${icon('Download')}Unduh PNG</button>
     <button class="action alt" id="sigSvg">${icon('Download')}Unduh SVG</button>
@@ -81,9 +87,9 @@ export function edit(p,root){
     q('Undo').disabled=q('Clear').disabled=!strokes.length
     q('Redo').disabled=!future.length
     root.querySelector('.sig-placeholder').hidden=strokes.length>0
-    q('Png').disabled=q('Svg').disabled=!ready
+    q('Batch').disabled=q('Png').disabled=q('Svg').disabled=!ready
     visible('Manual',!photo);visible('Scan',photo)
-    for(const k of ['Palette','Export','Info'])visible(k,!photo||phase==='adjust')
+    for(const k of ['Palette','Batch','Export','Info'])visible(k,!photo||phase==='adjust')
     q('Draw').setAttribute('aria-pressed',!photo);q('Photo').setAttribute('aria-pressed',photo)
     visible('Pick',phase==='empty');visible('Source',phase!=='empty')
     for(const k of ['Crop','Process','Adjust'])visible(k,k.toLowerCase()===phase)
@@ -273,7 +279,7 @@ export function edit(p,root){
         phase='adjust';busy=false
         paint();sync()
         if(photo)msg(n?'':'Tinta tidak ditemukan. Tingkatkan sensitivitas atau pilih foto lain.',!n)
-        if(!n)q('Png').disabled=q('Svg').disabled=true
+        if(!n)q('Batch').disabled=q('Png').disabled=q('Svg').disabled=true
       }
       process(context(original).getImageData(x,y,w,h).data)
     }catch{fail()}
@@ -286,7 +292,7 @@ export function edit(p,root){
     if(!rect)return msg('Belum ada tinta. Tambahkan goresan atau atur sensitivitas.',true)
     const {width,height,left,top}=rect
     let blob
-    if(format==='png'){
+    if(format==='png'||format==='batch'){
       const out=make(width,height)
       context(out).drawImage(src,-left,-top)
       blob=await new Promise(done=>out.toBlob(done,'image/png'))
@@ -299,15 +305,61 @@ export function edit(p,root){
     }
     if(closed)return
     if(!blob)throw Error('Ekspor PNG gagal. Coba gambar yang lebih kecil.')
+    if(format==='batch')return openBatch(blob,width,height)
     const a=document.createElement('a')
     a.download='MintTuck-TTD.'+format;a.href=URL.createObjectURL(blob);a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),15000)
     msg('File '+format.toUpperCase()+' siap · '+width+' × '+height+' px')
   }
+  function backToSign(){
+    modal.classList.remove('batch-active')
+    panel.hidden=true;root.hidden=false;modal.scrollTop=0
+    modal.querySelector('#title').textContent=p.name
+  }
+  async function openBatch(blob,width,height){
+    if(opening||closed)return
+    opening=true
+    try{
+      const module=await import('./batch.js')
+      if(closed)return
+      batch??=module.mount(panel,backToSign)
+      await batch.start(blob,width,height)
+      if(closed)return
+      root.hidden=true;panel.hidden=false;modal.classList.add('batch-active')
+      modal.querySelector('#title').textContent='TTD massal'
+      modal.scrollTop=0
+    }catch{if(!closed)msg('Editor PDF gagal dimuat. Coba lagi.',true)}
+    finally{opening=false}
+  }
+  if(p.batch){
+    q('UploadPng').onclick=()=>q('ReadyPng').click()
+    q('ReadyPng').onchange=async e=>{
+      const file=e.target.files[0];e.target.value=''
+      if(!file)return
+      let img
+      try{
+        if(file.type!=='image/png'||file.size>15e6)throw Error()
+        img=await createImageBitmap(file)
+        if(closed)return
+        if(img.width*img.height>32000000)throw Error()
+        const scale=Math.min(1,2000/Math.max(img.width,img.height))
+        const c=make(Math.max(1,Math.round(img.width*scale)),Math.max(1,Math.round(img.height*scale)))
+        context(c).drawImage(img,0,0,c.width,c.height)
+        const pixels=context(c).getImageData(0,0,c.width,c.height).data
+        const rect=bounds(pixels,c.width,c.height)
+        if(!rect||!pixels.some((v,i)=>i%4===3&&v<22))return msg('Gunakan PNG dengan latar transparan, atau pilih Foto ke TTD untuk menghapus kertas.',true)
+        const out=make(rect.width,rect.height)
+        context(out).drawImage(c,-rect.left,-rect.top)
+        await openBatch(await new Promise(done=>out.toBlob(done,'image/png')),out.width,out.height)
+      }catch{if(!closed)msg('Gunakan PNG valid hingga 15 MB dan 32 megapiksel.',true)}
+      finally{img?.close()}
+    }
+  }
+  q('Batch').onclick=()=>saveImage('batch').catch(()=>msg('Gagal memuat tanda tangan.',true))
   for(const fmt of ['Png','Svg'])q(fmt).onclick=()=>saveImage(fmt.toLowerCase()).catch(e=>msg(e.message||'Ekspor gagal.',true))
   sync()
   return ()=>{
-    closed=true;halt();cancelAnimationFrame(frame)
+    closed=true;batch?.destroy();modal.classList.remove('batch-active');halt();cancelAnimationFrame(frame)
     pad.width=original.width=1
     strokes.length=future.length=0
     modal.classList.remove('sig-editor')

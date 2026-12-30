@@ -29,7 +29,7 @@ async function run(){
     await p.goto(origin+'/#ai-tools/ttd/buat',{timeout:90000})
     const click=sel=>p.click(sel)
     await p.waitForSelector('.sign-art')
-    assert.equal(await p.locator('.ai-tile').count(),1)
+    assert.equal(await p.locator('.ai-tile').count(),2)
     await p.waitForSelector('#sigPad')
     const fit=async ()=>{
       for(const width of [320,390,730,1200,390]){

@@ -92,9 +92,9 @@ function routeCatalog(){
  $('#bundle').hidden=digital||aiMode
  render()
  updateRail()
- if(aiMode&&sub==='ttd'&&kind==='buat'){
+ if(aiMode&&sub==='ttd'&&['buat','massal'].includes(kind)){
   history.replaceState(history.state,'','#ai-tools/ttd')
-  act('run:ai-ttd')
+  act(kind==='massal'?'run:ai-ttd-massal':'run:ai-ttd')
  }
 }
 function updateRail(){
@@ -168,7 +168,7 @@ function search(){
  const item=digital&&lookupSlot(code)
  if(item){hits.innerHTML=list([item]);return}
  const tokens=normalize(q.value.trim()).split(/\s+/)
- const found=(aiMode?MiniAI.items:digital?[...listings.values(),...digitalProducts]:[...catalog,MiniAI.signature,pack]).filter(p=>{
+ const found=(aiMode?MiniAI.items:digital?[...listings.values(),...digitalProducts]:[...catalog,MiniAI.signature,MiniAI.batch,pack]).filter(p=>{
   const terms=normalize([p.name,p.tags,p.cat,p.sub,p.digital?'':money(p.price)].join(' '))
   return tokens.every(t=>terms.includes(t))
  })

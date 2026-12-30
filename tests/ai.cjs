@@ -104,7 +104,8 @@ async function run(){
     assert.equal(await p.locator('.sound-art').count(),15)
     assert.equal(await p.locator('.scan-art').count(),8)
     assert.equal(await p.locator('.sign-art').count(),1)
-    const ids=await p.locator('.ai-tile:not(:has(.sound-art,.scan-art,.sign-art))>button:first-child').evaluateAll(bs=>bs.map(b=>b.dataset.action))
+    assert.equal(await p.locator('.batch-art').count(),1)
+    const ids=await p.locator('.ai-tile:not(:has(.sound-art,.scan-art,.sign-art,.batch-art))>button:first-child').evaluateAll(bs=>bs.map(b=>b.dataset.action))
     assert.equal(new Set(ids).size,20)
     assert.equal(network.length,0)
     const close=async()=>{

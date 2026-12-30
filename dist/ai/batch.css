@@ -1,0 +1,61 @@
+.batch-art{position:absolute;inset:0;background:radial-gradient(ellipse at top,#f3ffe7,#c4e9ac);display:grid;place-items:center;color:#355d2a}
+.batch-art>span,.batch-art>i{position:absolute;width:42%;height:70%;background:white;box-shadow:0 3px 9px #28511136;border-radius:12%;transform:rotate(7deg);display:grid;place-items:center;padding:5%}
+.batch-art>i{transform:rotate(-12deg) translateX(-11%);background:#7ca285}
+.batch-art>i+i{transform:rotate(-5deg) translateX(-6%);background:#e8f7ce}
+.batch-art svg:first-child{width:45%;height:auto}
+.batch-art svg:last-child{width:100%;height:auto}
+.batch-art b{position:absolute;bottom:6%;left:6%;font-size:.64rem}
+.sig-studio,.batch-intro,.batch-panel,#batchEditor,.batch-columns,#batchDone,#batchRunning{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0}
+.batch-intro,.batch-head{background:#eeedf9;border-radius:16px;padding:12px}
+.batch-intro{gap:7px}
+#sigUploadPng{background:white;color:#473590;justify-self:start}
+dialog.batch-active{width:min(1030px,94vw)}
+.batch-panel button:not(.green),.batch-panel select{background:#eeedf8;color:#413581}
+.batch-panel .batch-head button{background:white}
+.batch-panel .batch-head,.batch-navigate,.batch-select,.batch-presets{display:flex;align-items:center;gap:9px;min-width:0}
+.batch-head b{flex:1}
+#batchSample{width:88px;height:46px;object-fit:contain;background:white;border-radius:8px;padding:3px}
+#batchPick{background:linear-gradient(145deg,#e1d9ff,#f5f2ff);border:1.5px dashed #9f8ccf;min-height:160px;flex-direction:column}
+#batchPick svg{background:white;padding:9px;width:40px;height:40px;border-radius:12px}
+#batchPick.compact{min-height:48px;flex-direction:row;flex-wrap:wrap}
+#batchPick.compact svg{padding:0;background:transparent;width:19px;height:19px}
+#batchPick small{font-weight:400}
+#batchNotice,#batchProblem,#batchReport{font-size:.88rem;white-space:pre-line;overflow-wrap:anywhere;max-height:130px;overflow:auto}
+#batchNotice,#batchProblem{color:#852c14;background:#ffede5;border-radius:12px;padding:10px}
+#batchNotice:empty,#batchProblem:empty{display:none}
+.batch-panel select,.batch-panel input[type=text]{font-size:.91rem;border:1px solid #dad8eb;background:white;color:#211c38;min-height:42px;min-width:0;max-width:100%;padding:9px;border-radius:12px}
+.batch-panel .batch-select label{flex:1;display:grid;grid-template-columns:auto minmax(0,1fr);min-width:0}
+#batchRemove{color:#952843}
+.batch-columns{align-items:start;column-gap:20px}
+.batch-panel .batch-preview{align-content:start;background:#ebeaf4;border-radius:16px;padding:12px;gap:10px;text-align:center}
+.batch-navigate{justify-content:center}
+.batch-navigate select{flex:1;text-align:center}
+.batch-preview .batch-navigate button{background:white}
+#batchPaper{position:relative;justify-self:center;overflow:hidden;max-width:100%;box-shadow:0 3px 7px #29194520;touch-action:none;cursor:crosshair;user-select:none}
+#batchPaper canvas{width:auto;height:auto;display:block;max-width:100%;max-height:52dvh}
+#batchMark{position:absolute;cursor:grab;touch-action:none;border:0;outline:1.5px dashed #6242ce;outline-offset:2px;background:#b3a5ff20}
+#batchMark:active{cursor:grabbing}
+.batch-panel .batch-options label{min-width:0;gap:6px;font-size:.83rem}
+.batch-options label input[type=range]{max-width:60%;width:auto;flex:1}
+.batch-options label output{min-width:40px;text-align:right}
+.batch-options label select,.batch-options input[type=text]{width:100%}
+.batch-presets{gap:5px}
+.batch-options .batch-presets button{padding:6px;flex:1;font-size:.78rem}
+#batchApply{font-size:.84rem}
+#batchSummary{font-weight:bold;text-align:center;background:#25213c;color:#d7ff5d;padding:12px;border-radius:13px;font-size:.91rem}
+#batchRunning progress{width:100%;accent-color:#5d44b2}
+#batchDone{background:#e7f3d5;padding:15px;border-radius:15px}
+#batchDownload{color:#111;text-decoration:none;justify-content:center}
+@media(min-width:781px){.batch-columns{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+@media(max-width:780px){
+ .sig-studio,.batch-panel,#batchEditor{gap:11px}
+ .batch-panel .batch-head{flex-wrap:wrap;gap:6px;font-size:.89rem;padding:9px}
+ #batchSample{width:60px;height:35px}
+ #batchBack{font-size:.79rem}
+ .batch-panel .batch-select label{grid-template-columns:minmax(0,1fr)}
+ .batch-panel .batch-select{align-items:end}
+ .batch-art b{font-size:.54rem}
+ .batch-panel .batch-preview{padding:8px}
+ #batchPaper canvas{max-height:44dvh}
+ #batchPick.compact small{width:100%}
+}
