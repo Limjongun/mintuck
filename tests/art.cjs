@@ -77,11 +77,25 @@ async function run(){
       assert.equal(await p.locator('.artExports button').first().getAttribute('data-ext'),path==='vektor-pdf'?'pdf':'eps')
       await close()
     }
-    for(const [name,buffer] of [['test.ai',pdf],['test.eps',eps]]){
+    const legacy=Buffer.from('%!PS-Adobe-3.0 EPSF-3.0\r%%BoundingBox: (atend)\r%%EndComments\r1 0 0 setrgbcolor -200 30 320 120 rectfill\r%%Trailer\r%%BoundingBox: -200 30 120 150\r%%EOF')
+    const dos=Buffer.alloc(30)
+    dos.writeUInt32BE(0xc5d0d3c6)
+    dos.writeUInt32LE(30,4)
+    dos.writeUInt32LE(legacy.length,8)
+    for(const [name,buffer] of [['test.ai',pdf],['test.eps',eps],['dos.eps',Buffer.concat([dos,legacy,Buffer.from('junk')])],['bom.ai',Buffer.concat([Buffer.from('\ufeff  '),legacy])],['nobox.eps',Buffer.from('%!PS\n1 0 0 setrgbcolor 0 0 600 800 rectfill')]]){
+
       await open('preview-desain')
       await p.setInputFiles('#artFile',{name,mimeType:'application/octet-stream',buffer})
       await ready('png')
       assert.ok((await download('png')).length>500)
+      if(!name.startsWith('test.')){
+       const [w,h,r,g,b,a]=await p.evaluate(()=>{
+        const c=document.querySelector('.artStage canvas')
+        return [c.width,c.height,...c.getContext('2d').getImageData(c.width>>1,c.height>>1,1,1).data]
+       })
+       assert.deepEqual([r,g,b,a],[255,0,0,255])
+       if(name!=='nobox.eps')assert.ok(Math.abs(w/h-320/120)<.01)
+      }
       await close()
     }
     if(process.env.RAW_SAMPLE){
@@ -114,13 +128,13 @@ async function run(){
     },[...edited])
     assert.deepEqual(layers,[['MintTuck',8],['base',0]])
     await close()
-    for(const path of ['restorasi','pewarnaan','image-to-prompt']){
+    for(const path of ['pewarnaan','image-to-prompt']){
       await hash('ai-tools/studio/'+path)
       await p.setInputFiles('#artFile',file)
       await p.waitForSelector('.artModel:not([hidden])')
       await close()
     }
-    assert.equal(await p.locator('.creative-art').count(),4)
+    assert.equal(await p.locator('.creative-art').count(),2)
     assert.deepEqual(errors,[]);assert.deepEqual(external,[])
     console.log('Art Studio OK')
   }finally{await browser.close()}

@@ -14,7 +14,15 @@ const server=createServer(async(req,res)=>{
     res.setHeader('Content-Type','application/json')
     return res.end(JSON.stringify({user:null,categories:[],products:[],subcategories:[]}))
   }
-  try{res.setHeader('Content-Type',types[extname(f)]||'application/octet-stream');res.end(await readFile(f))}
+  try{
+    res.setHeader('Content-Type',types[extname(f)]||'application/octet-stream')
+    if(process.env.ART_MODELS&&/^\/fixtures\/\w+$/.test(url.pathname))
+      return res.end(await readFile(resolve(process.env.ART_MODELS,url.pathname.slice(10))))
+    let data=await readFile(f)
+    if(process.env.ART_MODELS&&url.pathname==='/ai/models.js')
+      data=data.toString().replace('const names =', "for(const k of Object.keys(assets))assets[k][0]='/fixtures/'+k;const names =")
+    res.end(data)
+  }
   catch{res.writeHead(404);res.end()}
 })
 async function testAudio(p,origin,fixture,network){
@@ -105,7 +113,7 @@ async function run(){
     assert.equal(await p.locator('.scan-art').count(),8)
     assert.equal(await p.locator('.sign-art').count(),1)
     assert.equal(await p.locator('.batch-art').count(),1)
-    assert.equal(await p.locator('.creative-art').count(),4)
+    assert.equal(await p.locator('.creative-art').count(),2)
     const ids=await p.locator('.ai-tile:not(:has(.sound-art,.scan-art,.sign-art,.batch-art,.creative-art))>button:first-child').evaluateAll(bs=>bs.map(b=>b.dataset.action))
     assert.equal(new Set(ids).size,20)
     assert.equal(network.length,0)

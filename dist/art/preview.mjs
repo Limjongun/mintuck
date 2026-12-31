@@ -2,7 +2,9 @@ export async function preview(file,ui,page){
  const {canvas,worker,release,decode}=ui
  const bytes=await file.arrayBuffer()
  const head=new TextDecoder('latin1').decode(bytes.slice(0,4096))
- if(head.slice(0,1024).includes('%PDF-')){
+ const dos=bytes.byteLength>=4&&new DataView(bytes).getUint32(0)===0xc5d0d3c6
+ const ps=head.indexOf('%!PS'),pdf=head.slice(0,1024).indexOf('%PDF-')
+ if(!dos&&pdf>=0&&(ps<0||pdf<ps)){
   await import('../ai/ocr-compat.mjs')
   const js=await import('../pdf.min.mjs')
   js.GlobalWorkerOptions.workerSrc=new URL('../ai/ocr-pdf-worker.mjs',import.meta.url).href
@@ -17,12 +19,9 @@ export async function preview(file,ui,page){
   }catch{throw Error('Bagian PDF tidak terbaca atau terlindungi sandi. Simpan ulang dengan opsi PDF Compatible File.')}
   finally{await job.destroy()}
  }
- if(head.startsWith('%!PS')||new DataView(bytes).getUint32(0)===0xc5d0d3c6){
-  const box=head.match(/%%(?:HiRes)?BoundingBox:\s*([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/)
-  const side=box?Math.max(box[3]-box[1],box[4]-box[2]):1000
-  if(!Number.isFinite(side)||side<1||side>50000)throw Error('Batas halaman EPS di luar jangkauan.')
-  const {png}=await worker('postscript.js',{bytes,dpi:Math.min(180,Math.floor(144000/side))},[bytes],45000)
-  return {out:await decode(new Blob([png],{type:'image/png'}),2400),note:'PostScript · Halaman pertama'}
+ if(dos||ps>=0){
+  const {png,framing}=await worker('postscript.js?v=2',{bytes},[bytes],60000)
+  return {out:await decode(new Blob([png],{type:'image/png'}),2400),note:'PostScript · Halaman pertama'+framing}
  }
  if(/\.(eps|ai|pdf)$/i.test(file.name))throw Error('Gunakan AI kompatibel PDF atau EPS PostScript.')
  const {default:Raw}=await import('../docs/generated/raw/index.js')

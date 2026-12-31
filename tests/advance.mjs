@@ -5,7 +5,7 @@ import {makeWorker} from '../worker/index.mjs'
 const origin='https://minttuck.ekoalem55.workers.dev'
 const input={tool:'dtf-enhance',brief:'Kain hitam, 30 cm, PNG transparan'}
 const secret='dummy-fixture'
-async function call({route='prompt',role='admin',session=null,allowed=true,source=origin,body=input,type='application/json',provider=200,output='Rapikan tepi.',method='POST'}={}){
+async function call({route='prompt',role='admin',session=null,allowed=true,source=origin,body=input,type='application/json',provider=200,finish='stop',output='Rapikan tepi.',method='POST'}={}){
  let received
  const env={APP_ORIGIN:origin,OPENCODE_API_KEY:secret,
   DB:{prepare:()=>({bind:()=>({first:async()=>({id:'test',role})})})},
@@ -15,7 +15,7 @@ async function call({route='prompt',role='admin',session=null,allowed=true,sourc
  const worker=makeWorker(undefined,async(url,opts)=>{
   received={url,opts}
   if(!provider)throw Error('offline')
-  return Response.json({choices:[{message:{content:output}}],debug:secret},{status:provider})
+  return Response.json({choices:[{finish_reason:finish,message:{content:output}}],debug:secret},{status:provider})
  })
  const res=await worker.fetch(req,env)
  const data=await res.json()
@@ -89,7 +89,7 @@ const design={tool:'jersey-pattern',style:'Racing',ratio:'3:2',colors:5,transpar
 const artwork=JSON.stringify({elements:[{tag:'path',d:'M0 0L100 30L10 80Z',fill:'#dfff66'},{tag:'text',x:5,y:10,text:'<toko> & Jaya'}]})
 test('Generator validates admin, origin, limits, settings and optional JPEG before model access',async()=>{
  for(const [over,expected] of [[{role:null},401],[{role:'user'},403],[{source:'https://invalid.test'},403],[{allowed:false},429],[{method:'GET'},405],
- ...[{image:frame(769,1)},{image:'https://example.org/x'},{image:''},{prompt:'   '},{prompt:'x'.repeat(1201)},{tool:'image-upscale'},{colors:-2},{style:'unknown'},{ratio:'auto'},{transparent:null},{extra:1}].map(change=>[{body:{...design,...change}},400]),
+ ...[{image:frame(769,1)},{image:'https://example.org/x'},{image:''},{prompt:'   '},{prompt:'x'.repeat(5001)},{tool:'image-upscale'},{model:'other'},{model:'gpt-6-luna',quick:true},{quick:'x'},{colors:-2},{style:'unknown'},{ratio:'auto'},{transparent:null},{extra:1}].map(change=>[{body:{...design,...change}},400]),
  [{body:{...design,image:'x'.repeat(625000)}},413]]){
   const r=await call({route:'design',body:design,...over})
   assert.equal(r.status,expected)
@@ -107,6 +107,7 @@ test('DeepSeek generates geometry from prompt, image and both for every generato
    assert.match(data.svg,/&lt;toko&gt; &amp; Jaya/)
    assert.match(data.svg,/<path d="M0 0L100 30L10 80Z"/)
    const {messages,model}=JSON.parse(received.opts.body)
+   assert.ok(!('max_tokens' in JSON.parse(received.opts.body)))
    assert.equal(model,data.model)
    assert.match(messages[0].content,/1200 × 800/)
    const item=messages[1].content
@@ -118,6 +119,7 @@ test('DeepSeek generates geometry from prompt, image and both for every generato
 })
 test('Design output rejects markup, links, active content, invalid shapes and provider failures',async()=>{
  const path={tag:'path',d:'M0 0L10 10'}
+ assert.equal((await call({route:'design',body:design,finish:'length'})).data.error,'truncated')
  for(const output of ['<svg></svg>','{}','{"elements":[]}',...[
   {tag:'script'},{tag:'foreignObject'},{tag:'image',href:'https://invalid.test'},{tag:'__proto__'},
   {...path,onclick:'x'},{...path,style:'fill:red'},{...path,fill:'url(https://invalid.test)'},{...path,d:'M0 0L10 10" onload="x'},
@@ -135,4 +137,29 @@ test('Common model SVG property variants become canonical attributes, duplicate 
  const request=el=>call({route:'design',body:design,output:JSON.stringify({elements:[el]})})
  assert.match((await request(shape)).data.svg,/stroke-width="4"/)
  assert.equal((await request({...shape,'stroke-width':5})).status,502)
+})
+
+test('Luna and DeepSeek support complex art with strictly local gradients',async()=>{
+ const g={id:'ink',type:'linear',stops:[[0,'#000000'],[1,'#ffaa66']]}
+ const elements=Array.from({length:650},(_,cx)=>({tag:'circle',cx,cy:200,r:10,fill:'url(#ink)',opacity:0.9}))
+ for(const model of ['gpt-6-luna','deepseek-v4.1-flash']){
+  const go=gradient=>call({route:'design',body:{...design,colors:0,model},output:JSON.stringify({elements,gradients:[gradient]})})
+  const {received,data}=await go(g)
+  assert.equal(JSON.parse(received.opts.body).model,model)
+  assert.equal(data.svg.match(/<circle/g).length,650)
+  assert.match(data.svg,/<linearGradient/)
+  assert.equal((await go({...g,id:'bad" onclick="run'})).status,502)
+  assert.equal((await go({...g,stops:[[0,'#ffffff'],[1,'url(x)']]})).status,502)
+ }
+})
+
+test('Only explicit DeepSeek fast mode disables design reasoning, without a token cap',async()=>{
+ for(const quick of [true,false]){
+  const body={...design,model:'deepseek-v4.1-flash',quick}
+  const r=await call({route:'design',body,output:artwork})
+  const request=JSON.parse(r.received.opts.body)
+  assert.equal(r.status,200)
+  assert.equal(request.thinking?.type,quick?'disabled':undefined)
+  assert.equal('max_tokens' in request,false)
+ }
 })

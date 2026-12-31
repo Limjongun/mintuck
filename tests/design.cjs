@@ -59,6 +59,9 @@ async function run(){
       assert.ok(await p.isDisabled('#genRun'))
      }
      for(const kind of ['prompt','both','image']){
+      const selected=kind==='both'?'gpt-6-luna':kind==='image'?'quick':'deepseek-v4.1-flash'
+      await p.selectOption('#genModel',selected)
+      assert.equal(await p.isVisible('#genPrivacy'),kind==='both')
       if(kind==='prompt')await p.click('#genExample')
       if(kind==='both'){
        await p.setInputFiles('#genFile',resolve(root,'advance/sample-4.webp'))
@@ -70,6 +73,9 @@ async function run(){
       await p.click('#genRun')
       await p.waitForSelector('#genSvg')
       const last=calls.at(-1)
+      assert.equal(last.model,selected==='quick'?'deepseek-v4.1-flash':selected)
+      assert.equal(!!last.quick,kind==='image')
+      assert.equal(last.colors,0)
       assert.equal('open:adv-'+last.tool,action)
       assert.equal(Boolean(last.prompt),kind!=='image')
       assert.equal(Boolean(last.image),kind!=='prompt')

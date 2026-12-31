@@ -3,9 +3,10 @@ const errors={
  login:'Sesi habis. Masuk kembali dengan akun admin.',forbidden:'Generator masih khusus admin.',
  input:'Periksa deskripsi dan pilihan desain.',size:'Referensi terlalu besar. Coba gambar lebih kecil.',
  thumbnail:'Referensi tidak terbaca. Pilih JPG, PNG atau WebP lain.',configuration:'Koneksi OpenCode Go belum tersedia.',
- quota:'Batas permintaan tercapai. Tunggu sebelum mencoba lagi.',timeout:'Waktu proses habis. Coba desain yang lebih sederhana.',
- output:'Kode dari DeepSeek tidak lengkap atau tidak aman dibuka. Sederhanakan deskripsi atau buat ulang.',
- provider:'DeepSeek belum merespons. Coba lagi nanti.'
+ quota:'Batas permintaan tercapai. Tunggu sebelum mencoba lagi.',timeout:'Waktu proses habis. Coba DeepSeek mode cepat atau ganti model.',
+ truncated:'Penyedia memotong hasil sebelum desain selesai. Coba model lain.',
+ output:'Kode desain tidak lengkap atau tidak aman dibuka. Sederhanakan deskripsi atau buat ulang.',
+ provider:'Model belum merespons. Coba lagi nanti.'
 }
 async function reference(file){
  if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error()
@@ -39,8 +40,9 @@ export function mount(host,p,admin,hasAccount){
  </section>
  <section class="advOptions">
   <fieldset id="genInputs">
+   <label>Model OpenCode Go<select id="genModel"><option value="deepseek-v4.1-flash">DeepSeek V4.1 Flash · Nalar</option><option value="quick" selected>DeepSeek V4.1 Flash · Cepat</option><option value="gpt-6-luna">GPT-6 Luna</option></select></label>
    <div class="genLine"><label for="genPrompt">Deskripsi desain</label><button id="genExample">Isi contoh</button></div>
-   <textarea id="genPrompt" rows="4" maxlength="1200" placeholder="${p.example}"></textarea>
+   <textarea id="genPrompt" rows="4" maxlength="5000" placeholder="${p.example}"></textarea>
    <small>Gunakan deskripsi, gambar referensi, atau keduanya.</small>
    <label class="advPick" id="genDrop">
     <img id="genThumb" alt="Referensi" hidden>
@@ -51,19 +53,20 @@ export function mount(host,p,admin,hasAccount){
    <div class="genPair">
     <label>Gaya<select id="genStyle">${options(['Otomatis','Minimalis','Geometris','Racing','Retro','Streetwear','Organik'])}</select></label>
     <label>Rasio<select id="genRatio">${options(['1:1','4:5','3:2','16:9','3:1','9:16'])}</select></label>
-    <label>Target warna<select id="genColors">${options([2,3,4,5,6,8])}</select></label>
+    <label>Target warna<select id="genColors"><option value="0">Bebas</option>${options([2,3,4,5,6,8])}</select></label>
     <label>Latar<select id="genBg"><option>Transparan</option><option>Berwarna</option></select></label>
    </div>
   </fieldset>
-  <div class="genNote"><b>DeepSeek V4.1 Flash · Uji admin</b>
-   <small>Saat dibuat, deskripsi, pengaturan, dan salinan referensi (JPEG hingga 768 px) dikirim ke DeepSeek melalui OpenCode Go. Kredit MintTuck tidak dipotong.</small></div>
+  <div class="genNote"><b>Uji admin · OpenCode Go</b>
+   <small>Saat dibuat, deskripsi, pengaturan, dan salinan referensi (JPEG hingga 768 px) dikirim ke model pilihan. Kuota OpenCode Go berlaku. Kredit MintTuck tidak dipotong.</small><small id="genPrivacy" hidden>Data yang dikirim ke GPT-6 Luna dapat disimpan hingga 30 hari. Hindari materi rahasia.</small></div>
   ${admin?'<button id="genRun" disabled>Buat desain</button><button id="genCancel" hidden>Batalkan</button>':'<small>Hanya admin yang bisa membuat desain selama uji coba.</small>'+(hasAccount?'':'<a href="#login" id="genLogin">Masuk sebagai admin</a>')}
   <div id="genStatus" role="status"></div>
  </section></div>`
  const prompt=$('#genPrompt'),run=$('#genRun'),art=$('#genArt'),thumb=$('#genThumb'),status=$('#genStatus'),repeat=$('#genRepeat')
  let image='',out='',version=0,loading=false,active=null
  $('#genRatio').value=p.ratio
- $('#genColors').value='5'
+ const model=$('#genModel')
+ model.onchange=()=>{$('#genPrivacy').hidden=model.value!=='gpt-6-luna'}
  $('#genBg').selectedIndex=p.transparent?0:1
  function ready(){if(run)run.disabled=!!active||loading||!(prompt.value.trim()||image)}
  function clearResult(){
@@ -79,7 +82,7 @@ export function mount(host,p,admin,hasAccount){
   if(run)run.textContent='Buat desain'
   ready()
  }
- $('#genInputs').oninput=e=>{if(e.target.type!=='file')clearResult()}
+ $('#genInputs').oninput=e=>{if(e.target!==model&&e.target.type!=='file')clearResult()}
  $('#genExample').onclick=()=>{prompt.value=p.example;clearResult();prompt.focus()}
  async function pick(file){
   if(active)return
@@ -143,17 +146,20 @@ export function mount(host,p,admin,hasAccount){
   $('#genCancel').onclick=()=>active?.abort()
   run.onclick=async()=>{
    if(run.disabled)return
-   const controller=active=new AbortController(),timer=setTimeout(()=>controller.abort('timeout'),98000)
+   const controller=active=new AbortController(),timer=setTimeout(()=>controller.abort('timeout'),285000)
    $('#genInputs').disabled=true
    $('#genCancel').hidden=false
-   run.textContent='DeepSeek sedang menggambar…'
-   status.textContent='Proses dapat berlangsung hingga 90 detik.'
+   run.textContent='Sedang menggambar…'
+   const quick=model.value==='quick',started=performance.now()
+   const tick=()=>{status.textContent=model.selectedOptions[0].textContent+' · '+Math.round((performance.now()-started)/1000)+' detik. Proses dapat memakan waktu beberapa menit.'}
+   tick()
+   const clock=setInterval(tick,1000)
    ready()
    let url=''
    try{
     const response=await fetch('/api/advance/design',{method:'POST',signal:controller.signal,
      headers:{'Content-Type':'application/json','X-Advance-Session':session},
-     body:JSON.stringify({tool:p.path,prompt:prompt.value.trim(),...(image?{image}:{}),ratio:$('#genRatio').value,style:$('#genStyle').value,colors:Number($('#genColors').value),transparent:!$('#genBg').selectedIndex})})
+     body:JSON.stringify({tool:p.path,...(quick?{model:'deepseek-v4.1-flash',quick:true}:{model:model.value}),prompt:prompt.value.trim(),...(image?{image}:{}),ratio:$('#genRatio').value,style:$('#genStyle').value,colors:Number($('#genColors').value),transparent:!$('#genBg').selectedIndex})})
     const data=await response.json().catch(()=>({}))
     if(!response.ok)throw Error(errors[data.error]||({401:errors.login,429:errors.quota}[response.status])||errors.provider)
     if(typeof data.svg!=='string'||!data.svg.startsWith('<svg '))throw Error(errors.output)
@@ -165,8 +171,8 @@ export function mount(host,p,admin,hasAccount){
     clearResult()
     art.src=$('#genSvg').href=out=url
     url=''
-    art.alt='Desain dari DeepSeek'
-    $('#genCaption').textContent='Hasil SVG · '+img.naturalWidth+' × '+img.naturalHeight
+    art.alt='Desain dari '+model.selectedOptions[0].textContent
+    $('#genCaption').textContent=model.selectedOptions[0].textContent+' · SVG · '+img.naturalWidth+' × '+img.naturalHeight
     $('#genFiles').hidden=false
     repeat.hidden=!jersey
     $('.advSource').scrollIntoView({block:'nearest'})
@@ -177,7 +183,7 @@ export function mount(host,p,admin,hasAccount){
      status.textContent=(controller.signal.aborted?cancelled:problem)+(out?' Hasil sebelumnya tetap tersedia.':'')
     }
    }finally{
-    clearTimeout(timer)
+    clearInterval(clock);clearTimeout(timer)
     if(url)URL.revokeObjectURL(url)
     if(active){
      active=null

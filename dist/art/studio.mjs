@@ -4,7 +4,6 @@ const settings={
  'editor-psd':['.psd','PSD · RGB 8-bit','Edit salinan layer piksel. Grup diratakan. Teks, efek, mask, smart object dan mode campur tertentu bisa berubah atau hilang. Simpan berkas asli.'],
  'preview-desain':['.ai,.eps,.pdf,.raw,.dng,.arw,.cr2,.cr3,.nef,.orf,.raf,.rw2,.pef,.srw','AI · EPS · RAW','Buka AI kompatibel PDF, EPS PostScript, atau RAW kamera yang didukung LibRaw. Font dan warna cetak bisa berbeda.'],
  favicon:['image/png','PNG','Satu ICO dengan enam resolusi. Paket ZIP juga berisi sembilan PNG dan web manifest.'],
- restorasi:[null,null,'Kurangi noise dan pulihkan detail. Goresan besar atau bagian hilang bisa tetap terlihat. Pilih sisi input kecil untuk uji cepat.'],
  pewarnaan:[null,null,'Warna merupakan prediksi AI. Pencahayaan asli dipertahankan pada sisi hingga 2.048 px.'],
  'image-to-prompt':[null,null,'Buat prompt bahasa Inggris berdasarkan isi gambar. Periksa kembali detail yang diprediksi.']
 }
@@ -18,7 +17,6 @@ function controls(path){
  option('speckle','Saring bintik',[[2,'Ringan'],[0,'Semua detail'],[5,'Sedang'],[10,'Kuat']])+
  '<label class="artCheck"><input type="checkbox" name="white"> Hapus putih dan hampir putih</label>'
  if(path==='favicon')return option('pad','Ruang tepi',[[0,'Tanpa tepi'],[8,'8%'],[16,'16%']])
- if(path==='restorasi')return option('engine','Model restorasi',[['general','General x4v3 · ringan'],['restore','x4plus · detail tinggi']])+option('scale','Perbesaran',[[2,'2×'],[4,'4×']])+option('side','Sisi input maksimum',[[208,'208 px · uji'],[416,'416 px'],[832,'832 px · lama']])+strength
  if(path==='pewarnaan')return strength
  if(path==='image-to-prompt')return option('detail','Deskripsi',[[1,'Terperinci'],[0,'Ringkas']])+option('style','Gaya hasil',[['','Sesuai gambar'],['editorial photography, natural light, fine texture','Foto editorial'],['screen print, solid spot colors, clean outlines, no gradients','Sablon'],['flat vector illustration, crisp edges, clean shapes','Ilustrasi vektor'],['cinematic still, atmospheric lighting, dramatic contrast','Sinematik']])
  return ''
@@ -137,7 +135,7 @@ export function mount(root,p){
     return
    }
    if(path==='preview-desain'){
-    const {preview}=await import('./preview.mjs')
+    const {preview}=await import('./preview.mjs?v=2')
     if(!alive(id))return
     const {out,note,pages}=await preview(file,ui,+val('page')||1)
     if(!alive(id))return

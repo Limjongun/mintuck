@@ -17,7 +17,25 @@ function controls(mode){
   if(range)s+='<label class="ai-range">'+range[0]+'<input type="range" min="'+range[1]+'" max="'+range[2]+'" value="'+range[3]+'" id="level"><output></output></label>'
   return s
 }
+import {videoEditor} from './video.mjs'
 export function edit(p,root){
+  if(!['sensor','hide'].includes(p.mode))return photoEditor(p,root)
+  let dispose
+  function change(video){
+    dispose?.()
+    root.ondrop=root.ondragover=null
+    modal.classList.add('ai-editor')
+    dispose=(video?videoEditor:photoEditor)(p,root)
+    const tabs=document.createElement('div')
+    tabs.className='mediaModes'
+    tabs.innerHTML=`<button aria-pressed="${!video}">Foto</button><button aria-pressed="${video}">Video</button>`
+    tabs.querySelector('[aria-pressed=false]').onclick=()=>change(!video)
+    root.querySelector('.ai-preview').prepend(tabs)
+  }
+  change(false)
+  return ()=>{dispose?.();root.ondrop=root.ondragover=null;modal.classList.remove('ai-editor')}
+}
+function photoEditor(p,root){
   modal.classList.add('ai-editor')
   const {mode,model}=p
   const sr=model==='sr',face=model==='face'

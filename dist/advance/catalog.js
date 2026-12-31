@@ -24,16 +24,16 @@ const Advance=(()=>{
   ['#161623',`<g fill="none" transform="translate(300 150) rotate(-25)" stroke-width="7">${Array.from({length:11},(_,i)=>`<ellipse rx="132" ry="${i*9+6}" stroke="${i%2?'#fff1e2':'#faa059'}"/>`).join('')}</g><path fill="#ceff37" d="M370 32L218 162H287L237 270L393 125H317Z"/>`]
  ]
  items.unshift(...[
-  ['jersey-pattern','AI Jersey Pattern Generator','Buat motif kain berulang tanpa mockup kaos.','Shirt','jersey pola motif futsal seamless tekstil','Motif balap diagonal ungu dan hijau limau di atas biru malam. Variasikan ketebalan garis, tanpa teks.','1:1',false],
-  ['logo-redraw','AI Logo Redraw','Gambar ulang simbol dan tulisan merek.','Layers','logo ulang brand merek','Logo monogram M miring dari tiga garis tebal dan satu titik, hitam solid.','1:1',true],
-  ['vectorizer','AI Vectorizer','Ubah objek menjadi bidang warna dan kurva SVG.','ScanLine','trace vektor kontur','Bunga geometris sembilan kelopak ungu dan jingga dengan pusat kuning, kontur tegas.','1:1',true],
-  ['typography','AI Typography Generator','Susun kata menjadi komposisi huruf yang bisa diedit.','Palette','huruf font lettering tipografi','Tulis “MAKE WAVES” dua baris, tebal miring gaya retro, hitam dan krem di latar oranye.','3:2',false],
-  ['sticker','AI Sticker Generator','Rancang stiker bertepi putih untuk potong bentuk.','Sparkles','stiker die cut cutting','Matahari jingga tersenyum dengan mata oval, garis hitam tebal dan tepi putih.','1:1',true],
-  ['banner','AI Banner Generator','Tata judul, penawaran dan ilustrasi untuk promosi.','Image','spanduk iklan promo','Banner ungu bertuliskan “POP UP SALE” di kiri, bola limau dan aksen oranye di kanan.','3:1',false],
-  ['dtf-design','AI DTF Design Generator','Buat ilustrasi sablon dengan warna solid dan tepi tegas.','Shirt','dtf sablon kaos print apparel','Petir hijau limau melintasi globe bergaris jingga. Tanpa teks, untuk kaos hitam.','4:5',true]
+  ['jersey-pattern','AI Jersey Pattern Generator','Buat motif kain berulang tanpa mockup kaos.','Shirt','jersey pola motif futsal seamless tekstil','Motif jersey balap terinspirasi sayap elang yang menyapu diagonal. Pecah bulu menjadi bidang tajam berlapis dengan aksen garis kecepatan hijau limau, bayangan ungu tua, dan tekstur titik yang memudar di atas biru malam. Bedakan area padat dan area tenang. Sambungkan seluruh tepi. Tanpa teks.','1:1',false],
+  ['logo-redraw','AI Logo Redraw','Gambar ulang simbol dan tulisan merek.','Layers','logo ulang brand merek','Monogram M untuk tim bersepeda. Satukan dua puncak gunung dengan siluet kepala elang dari ruang negatif di tengah. Beri kemiringan ke depan dan sudut potong yang konsisten. Hitam solid, terbaca sebagai ikon kecil. Tanpa teks lain.','1:1',true],
+  ['vectorizer','AI Vectorizer','Ubah objek menjadi bidang warna dan kurva SVG.','ScanLine','trace vektor kontur','Bunga teratai simetris dengan dua lapisan kelopak ungu dan jingga. Buat urat melengkung, pusat kuning bertekstur, dan celah negatif bersih di antara kelopak. Gunakan bidang tertutup, pisahkan per warna.','1:1',true],
+  ['typography','AI Typography Generator','Susun kata menjadi komposisi huruf yang bisa diedit.','Palette','huruf font lettering tipografi','Tulis “MAKE WAVES” dua baris dalam komposisi poster selancar retro. Huruf tebal miring krem dengan bayangan bertingkat biru gelap. Lengkung ombak membingkai kata kedua, buih dan matahari kecil di sudut kanan atas. Latar jingga. Jaga semua huruf terbaca.','3:2',false],
+  ['sticker','AI Sticker Generator','Rancang stiker bertepi putih untuk potong bentuk.','Sparkles','stiker die cut cutting','Maskot jeruk mandarin naik skateboard dalam pose melompat. Kacamata hijau dengan kilau putih, sepatu kets merah, pipi bertekstur, dan jejak kecepatan. Gaya kartun vintage, kontur hitam bervariasi dan satu garis potong putih yang menyatukan siluet.','1:1',true],
+  ['banner','AI Banner Generator','Tata judul, penawaran dan ilustrasi untuk promosi.','Image','spanduk iklan promo','Banner promosi toko sepatu. Judul besar “POP UP SALE” rata kiri dengan subjudul “Sabtu dan Minggu”. Di kanan, ilustrasikan sepatu lari berlapis lengkap dengan tali, sol bergerigi dan bayangan. Palet ungu, limau, krem. Sisakan ruang aman untuk cetak.','3:1',false],
+  ['dtf-design','AI DTF Design Generator','Buat ilustrasi sablon dengan warna solid dan tepi tegas.','Shirt','dtf sablon kaos print apparel','Ilustrasi sablon punggung kaos hitam. Harimau mengaum tampak tiga perempat, telinga menekuk dan taring tegas. Petir limau membelah lingkaran jingga di belakangnya. Garis cukil tebal untuk bulu dan bayangan, pertahankan lubang tinta untuk warna kain. Tanpa teks.','4:5',true]
  ].map(([path,name,sub,ic,keywords,example,ratio,transparent],i)=>{
   const [bg,art]=covers[i]
-  return {advance:true,design:true,id:'adv-'+path,path,name,cat:'Generator',sub,tags:'deepseek svg png generator '+keywords,ic,badge:'DeepSeek',example,ratio,transparent,
+  return {advance:true,design:true,id:'adv-'+path,path,name,cat:'Generator',sub,tags:'deepseek gpt luna svg png generator '+keywords,ic,badge:'AI · SVG',example,ratio,transparent,
    src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300"><rect width="600" height="300" fill="${bg}"/>${art}</svg>`)}
  }))
  function tile(p){
@@ -51,7 +51,7 @@ const Advance=(()=>{
   let dispose
   cleanup=()=>{dispose?.();modal.classList.remove('advDialog')}
   modal.classList.add('advDialog')
-  import(p.design?'./design.mjs?v=1':'./studio.mjs?v=5').then(({mount})=>{
+  import(p.design?'./design.mjs?v=2':'./studio.mjs?v=5').then(({mount})=>{
    if(host.isConnected&&modal.open)dispose=mount(host,p,googleUser?.role==='admin',!!googleUser)
   }).catch(()=>{host.textContent='Pratinjau belum termuat. Periksa koneksi dan buka kembali.'})
  }

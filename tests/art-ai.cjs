@@ -32,8 +32,7 @@ async function run(){
  const origin='http://127.0.0.1:'+server.address().port
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
  try{
-  for(const slug of (process.env.REDRAW_ONLY?['redraw']:['redraw','restorasi','x4plus','pewarnaan','image-to-prompt'])){
-   const name=slug==='x4plus'?'restorasi':slug
+  for(const name of ['pewarnaan','image-to-prompt']){
    const p=await browser.newPage({viewport:{width:360,height:760}})
    requests.length=0
    p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,160))})
@@ -42,26 +41,13 @@ async function run(){
      const image=new Image()
      image.src='/ai/sample.webp';await image.decode()
      const c=document.createElement('canvas'),ctx=c.getContext('2d')
-     c.width=c.height=['redraw','restorasi'].includes(name)?96:352
+     c.width=c.height=352
      if(name==='pewarnaan')ctx.filter='grayscale(1)'
      ctx.drawImage(image,0,0,c.width,c.height)
      return c.toDataURL().split(',')[1]
    },name)
    await p.setInputFiles('#artFile',{name:'sample.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})
    assert.equal(requests.length,0)
-   if(name==='redraw'){
-    await p.click('#rdAll')
-    await p.selectOption('[name=bg]','keep')
-    await p.click('#rdProcess')
-    await p.waitForSelector('#rdPalette input,.artError',{timeout:900000})
-    assert.equal(await p.locator('.artError').count(),0,await p.textContent('#rdStatus'))
-    assert.equal(await p.locator('#rdCompare canvas').last().evaluate(c=>c.width),192)
-    if(process.env.ART_MODELS)assert.ok(requests.includes('anime'))
-    await p.close()
-    console.log('ReDraw Anime 6B OK')
-    continue
-   }
-   if(slug==='x4plus')await p.selectOption('[name=engine]','restore')
    await p.click('#artRun')
    await p.waitForSelector('[data-ext],.artError',{timeout:900000})
    const msg=await p.textContent('#artStatus')
@@ -73,10 +59,10 @@ async function run(){
      const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data
      return [c.width,data.filter((v,i)=>i%4===0&&Math.abs(v-data[i+1])>5).length]
     })
-    assert.equal(side,name==='restorasi'?192:352)
+    assert.equal(side,352)
     assert.ok(changes>100)
    }
-   console.log(slug,msg)
+   console.log(name,msg)
    await p.close()
   }
  }finally{await browser.close()}

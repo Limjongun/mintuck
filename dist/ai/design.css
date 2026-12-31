@@ -117,3 +117,13 @@ dialog.ai-editor{width:min(870px,94vw)}
  .ai-panel p{font-size:.9rem}
  .ai-panel .ai-tag,.ai-panel small{font-size:.78rem}
 }
+
+.mediaModes{display:flex;gap:4px;padding:4px;border-radius:14px;background:#efedf8;margin-bottom:12px}
+.mediaModes button{flex:1;border-radius:11px;font-weight:700;min-height:39px;color:#57478c}
+.mediaModes button[aria-pressed=true]{background:#312457;color:white}
+.ai-stage video{width:100%;height:100%;object-fit:contain;background:#18162b}
+.ai-panel .videoOptions{display:grid;gap:14px;min-width:0;border:0;padding:0;margin:0}
+.videoOptions input[type=checkbox]{width:19px;height:19px;accent-color:#5234ac;flex:none}
+.ai-panel #videoStatus{font-size:.9rem;line-height:1.45;color:#43376f}
+.ai-panel #videoStatus.bad{color:#962c0a}
+.ai-panel #videoSave{text-align:center;text-decoration:none}

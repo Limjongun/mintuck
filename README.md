@@ -3,17 +3,17 @@
 Navigasi utama membagi etalase menjadi empat segmen.
 
 - [Tools](https://minttuck.ekoalem55.workers.dev/#tools) berisi 134 alat browser dalam 10 kelompok, serta satu permainan memori. Pemrosesan alat berlangsung di perangkat pengguna.
-- [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 49 alat. Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
-- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat tujuh generator vektor DeepSeek khusus uji admin dan delapan alat gambar dengan perbandingan hasil, ekspor, dan analisis DeepSeek opsional untuk admin.
+- [AI Tools](https://minttuck.ekoalem55.workers.dev/#ai-tools) berisi 47 alat termasuk [sensor wajah foto dan video](https://minttuck.ekoalem55.workers.dev/#ai-tools/privasi/sensor). Unduhan model hanya dimulai saat pengguna memilih proses. Lihat [rincian model](AI-TOOLS.md).
+- [Advance AI](https://minttuck.ekoalem55.workers.dev/#advance-ai) memuat tujuh generator vektor DeepSeek dan GPT-6 Luna khusus uji admin dan delapan alat gambar dengan perbandingan hasil, ekspor, dan analisis DeepSeek opsional untuk admin.
 - [Produk Digital](https://minttuck.ekoalem55.workers.dev/#produk-digital) memuat 100 jenis produk dalam 11 kategori. [Print & Fashion](https://minttuck.ekoalem55.workers.dev/#produk-digital/print-fashion) tampil pertama dengan 49 jenis produk dalam tujuh subkategori. Empat contoh SVG dapat diunduh terpisah di bagian atas daftar kaos, jersey, banner, dan undangan pernikahan. Jersey berupa mockup depan dan belakang tanpa pola potong. Jenis tanpa produk terbit menampilkan kartu demo.
 
 Setiap segmen memiliki pencarian dan filter sendiri. Nomor alat menggunakan tiga digit. Pencarian produk menerima nama Indonesia, nama Inggris atau nomor D01 sampai D100. Tautan kategori dapat dibagikan, misalnya [Produk Digital · Karier](https://minttuck.ekoalem55.workers.dev/#produk-digital/karier). Favorit produk terbit mengikuti akun Google yang masuk.
 
 ## Advance AI
 
-### Generator vektor DeepSeek
+### Generator vektor melalui OpenCode Go
 
-Buka [Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator) sebagai admin. Gunakan prompt, gambar referensi, atau keduanya. Tombol **Isi contoh** mengisi teks. Gambar pada kartu hanya ilustrasi. Saat **Buat desain** ditekan, browser mengirim pengaturan dan masukan ke OpenCode Go melalui Worker. Tidak ada pemotongan kredit MintTuck. Pemakaian Go mengikuti kuota akun.
+Buka [Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator) sebagai admin. Pilih DeepSeek V4.1 Flash (Nalar atau Cepat) atau GPT-6 Luna. Mode Cepat dipilih saat membuka alat dan menonaktifkan penalaran tambahan. Tidak ada batas token buatan aplikasi di ketiga pilihan. Gunakan prompt, gambar referensi, atau keduanya. Tombol **Isi contoh** mengisi teks. Gambar pada kartu hanya ilustrasi. Saat **Buat desain** ditekan, browser mengirim pengaturan dan masukan ke OpenCode Go melalui Worker. Tidak ada pemotongan kredit MintTuck. Pemakaian Go mengikuti kuota akun. Baca [kebijakan penyimpanan Go](https://opencode.ai/docs/console/go/) sebelum mengirim materi sensitif. Prompt hingga 5.000 karakter. Warna bebas mendukung gradasi internal SVG, sedangkan pilihan angka meminta palet solid.
 
 | Alat | Kegunaan |
 | --- | --- |
@@ -26,8 +26,8 @@ Buka [Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator) s
 | [AI DTF Design Generator](https://minttuck.ekoalem55.workers.dev/#advance-ai/generator/dtf-design) | Grafis sablon dengan tepi solid dan opsi transparansi. |
 
 - `dist/advance/design.mjs` menerima JPG, PNG, dan WebP hingga 12 MB dan 40 MP. Browser menggambar salinan JPEG hingga 768 px dengan latar putih. Hanya salinan ini yang dikirim bila pengguna memilih referensi. File asli dan nama file tidak ikut dikirim.
-- `POST /api/advance/design` memeriksa sesi admin, origin, ukuran, dan parameter. Ketiga endpoint Advance AI berbagi batas 5 permintaan per menit per pengguna. Durasi maksimum panggilan model untuk desain adalah 90 detik. Tidak ada penyimpanan ke D1 atau Google Drive oleh generator.
-- DeepSeek menghasilkan geometri, warna, dan tulisan SVG sebagai JSON. `worker/svg.mjs` memvalidasi bentuk dan atribut yang diizinkan, mengamankan teks, dan menyusun XML. Hasil ditampilkan sebagai gambar melalui URL blob. PNG 2× dibuat dari SVG asli, termasuk ketika pratinjau 3 × 3 aktif. Unduh sebelum mengubah masukan atau menutup panel.
+- `POST /api/advance/design` memeriksa sesi admin, origin, ukuran, dan parameter. Ketiga endpoint Advance AI berbagi batas 5 permintaan per menit per pengguna. Durasi maksimum panggilan model untuk desain adalah 270 detik. Tidak ada parameter pembatas token keluaran atau jumlah bentuk. Batas penyedia tetap berlaku. Untuk menjaga memori, validasi menolak respons desain di atas 2 juta karakter. Tidak ada penyimpanan ke D1 atau Google Drive oleh generator.
+- Model pilihan menghasilkan geometri, warna, dan tulisan SVG sebagai JSON. `worker/svg.mjs` memvalidasi bentuk dan atribut yang diizinkan, mengamankan teks, dan menyusun XML. Hasil ditampilkan sebagai gambar melalui URL blob. PNG 2× dibuat dari SVG asli, termasuk ketika pratinjau 3 × 3 aktif. Unduh sebelum mengubah masukan atau menutup panel.
 - Rasio kanvas ditentukan aplikasi. Kesesuaian kontur, sambungan pola, jumlah warna, ejaan, dan transparansi mengikuti hasil model dan perlu diperiksa sebelum produksi. Font teks dapat berbeda antarperangkat.
 
 ### Delapan alat gambar
@@ -51,7 +51,7 @@ Jalankan dari [studio](https://minttuck.ekoalem55.workers.dev/#advance-ai) denga
 - `dist/advance/studio.mjs` mengelola pilihan, pembatalan, dan unduhan. `dist/advance/engine.mjs` menjalankan pemrosesan lokal memakai Canvas serta worker di `dist/art` dan `dist/ai`. Model diunduh sesuai kebutuhan dan diperiksa integritasnya. Pengguna biasa dapat memproses dan mengunduh tanpa permintaan ke OpenCode.
 - Khusus uji admin, centang **Analisis dengan DeepSeek** sebelum menekan tombol proses. Browser menggambar ulang pratinjau menjadi JPEG dengan sisi maksimal 384 px. `POST /api/advance/analyze` meneruskan pratinjau, pengaturan dan catatan untuk mendapat parameter terbatas berupa jenis gambar, masalah, koreksi warna, ketajaman tepi, jumlah warna dan arah cahaya. Jika layanan gagal, nonaktifkan centang dan proses ulang secara lokal. Tidak ada percobaan ulang otomatis.
 - **Opsi instruksi teks** tetap menyediakan salinan manual dan `POST /api/advance/prompt` untuk teks saja. Catatan memandu analisis opsional dan instruksi teks. Render mengikuti parameter yang didukung. Kedua endpoint memeriksa sesi admin dan origin, berbagi batas 5 permintaan per menit per admin per lokasi Cloudflare, dan memakai UUID terpisah dari sesi login. Worker tidak menyimpan gambar di D1.
-- `worker/advance.mjs` hanya mengakses `deepseek-v4.1-flash` melalui `https://opencode.ai/inference/go/openai/v1/chat/completions` dengan secret `OPENCODE_API_KEY`. Penggunaan saldo tambahan mengikuti pengaturan **Use balance** di OpenCode. Periksa ketentuan penyedia sebelum membuka API bagi publik. MintTuck tidak memotong kredit untuk alur ini.
+- `worker/advance.mjs` mengakses `deepseek-v4.1-flash` untuk analisis gambar dan instruksi. Generator juga menerima `gpt-6-luna`. Permintaan diteruskan melalui `https://opencode.ai/inference/go/openai/v1/chat/completions` dengan secret `OPENCODE_API_KEY`. Penggunaan saldo tambahan mengikuti pengaturan **Use balance** di OpenCode. Periksa ketentuan penyedia sebelum membuka API bagi publik. MintTuck tidak memotong kredit untuk alur ini.
 
 Jalankan `npm run build`, `node --test tests/advance.mjs`, `node tests/advance.cjs`, `node tests/design.cjs`, lalu `node tests/advance-images.cjs`. Tiga tes terakhir menggunakan Playwright dan Chromium (`CHROMIUM_PATH` bila perlu). Tes unduhan memakai mesin gambar asli dengan tiruan API analisis. Gunakan `ART_MODELS` untuk direktori aset lokal sesuai nama di manifest, atau biarkan tes mengambil model dari CDN.
 
@@ -285,7 +285,7 @@ Buka [Foto dan desain](https://minttuck.ekoalem55.workers.dev/#tools/foto-desain
 | --- | --- | --- |
 | `vektor-svg`, `vektor-pdf`, `eps-dxf` | VTracer WASM di worker. Kontur yang sama menjadi SVG grup warna, PDF dengan path, EPS atau DXF dalam mm | PNG/JPG ≤20 MB, sisi analisis 480–1.600 px, 2–32 warna. Untuk DXF, tinjau garis batas bersama sebelum memotong. |
 | `editor-psd` | ag-psd membaca dan menulis layer piksel. Geser, ganti nama, susun ulang, sembunyikan, salin, hapus atau tambah gambar. Unduh salinan PSD atau PNG | RGB 8-bit ≤60 MB, 12 MP, maksimum 8.192 px. Grup diratakan. Efek, mask, teks aktif, objek pintar dan sebagian mode campur tidak dipertahankan. |
-| `preview-desain` | PDF.js untuk AI kompatibel PDF, Ghostscript untuk EPS/PS, LibRaw untuk foto kamera | ≤60 MB. Halaman pertama PS. RAW setengah resolusi atau thumbnail yang ditandai bila tersedia. Warna dan font pratinjau dapat berbeda. |
+| `preview-desain` | PDF.js untuk AI kompatibel PDF, Ghostscript untuk EPS/PS, LibRaw untuk foto kamera | ≤60 MB. Halaman pertama PS. Dukungan mencakup EPS biner DOS, header dengan BOM dan batas di trailer. Tanpa batas halaman, pratinjau memakai 612 × 792 pt dan dapat memotong gambar. RAW setengah resolusi atau thumbnail yang ditandai bila tersedia. Warna dan font pratinjau dapat berbeda. |
 | `favicon` | ICO berisi enam PNG 16–256 px. ZIP juga memuat sembilan PNG terpisah dan web manifest | PNG ≤20 MB. Sumber persegi transparan minimal 512 px disarankan. |
 
 Jalankan `npm ci` dan `npm run build` sebelum deploy. Modul di `dist/art/` memuat dependensi sesuai alat. Build membuat aset di `dist/docs/generated/` termasuk `art-licenses.txt`. Ghostscript WASM 0.0.2 dijalankan terpisah lewat CLI di worker sementara. [Sumber Ghostscript WASM](https://github.com/jsscheller/ghostscript-wasm). Tidak ada perubahan D1, pembayaran atau autentikasi.

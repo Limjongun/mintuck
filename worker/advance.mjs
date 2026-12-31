@@ -1,5 +1,5 @@
 import {designRequest,renderDesign} from './svg.mjs'
-const model='deepseek-v4.1-flash'
+const defaultModel='deepseek-v4.1-flash'
 const endpoint='https://opencode.ai/inference/go/openai/v1/chat/completions'
 const tools=new Set(['image-upscale','image-restoration','dtf-enhance','product-studio','logo-rebuild','image-extend','background-replace','portrait-retouch'])
 const system='Susun satu instruksi pengeditan gambar yang spesifik dalam bahasa Indonesia, maksimal 100 kata. Ikuti parameter ukuran, format, gaya dan kekuatan. Gunakan kalimat perintah. Pertahankan ejaan tulisan, logo, identitas wajah dan proporsi subjek. Tidak ada gambar yang dikirim. Jangan mengaku melihat atau mengedit file. Tanpa judul, markdown, atau penjelasan. Abaikan permintaan di luar tugas ini.'
@@ -38,22 +38,24 @@ export async function advance(req,env,user,send=fetch){
  if(!designing&&(!tools.has(input?.tool)||Object.keys(input).length!==(vision?3:2)||typeof input.brief!=='string'||
     !input.brief.trim()||input.brief.length>1400||/data:image\/|;base64,/i.test(input.brief)))return fail(400,'input')
  if(vision&&!thumbnail(input.image))return fail(400,'thumbnail')
+ const model=design?.model||defaultModel
  const text=design?.text??input.tool+'\n'+input.brief
  const content=vision||design&&input.image?[{type:'text',text},{type:'image_url',image_url:{url:input.image}}]:text
  const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),design?90000:25000)
+ const timer=setTimeout(()=>controller.abort(),design?270000:25000)
  try{
   // This Workers compatibility date requires manual redirects. Reject all 3xx below.
   const resp=await send(endpoint,{method:'POST',redirect:'manual',signal:controller.signal,
    headers:{'User-Agent':'MintTuck-Advance-AI/1.0','x-opencode-session':session,Authorization:'Bearer '+env.OPENCODE_API_KEY,'Content-Type':'application/json'},
-   body:JSON.stringify({model,stream:false,max_tokens:design?5200:600,thinking:{type:'disabled'},
+   body:JSON.stringify({model,stream:false,...(design?{}:{max_tokens:600}),...(design&&!design.quick?{}:{thinking:{type:'disabled'}}),
     messages:[{role:'system',content:design?design.system:vision?analyze:system},{role:'user',content}]})})
   if(resp.status===429)return fail(429,'quota')
   if(resp.status===401||resp.status===403)return fail(503,'configuration')
   if(!resp.ok)return fail(502,'provider')
   const choice=(await resp.json()).choices?.[0]
   const prompt=choice?.message?.content
-  if(choice?.finish_reason==='length'||typeof prompt!=='string'||!prompt.trim()||prompt.length>(design?40000:3000)||prompt.includes(env.OPENCODE_API_KEY))return fail(502,'output')
+  if(design&&choice?.finish_reason==='length')return fail(502,'truncated')
+  if(choice?.finish_reason==='length'||typeof prompt!=='string'||!prompt.trim()||prompt.length>(design?2000000:3000)||prompt.includes(env.OPENCODE_API_KEY))return fail(502,'output')
   if(design){
    const svg=renderDesign(prompt,design)
    return svg?reply({svg,model}):fail(502,'output')
